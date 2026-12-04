@@ -4,93 +4,105 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import io.github.simon1uo.autopilot.MainActivity
+import io.github.simon1uo.autopilot.data.AppLogger
+import io.github.simon1uo.autopilot.data.TaskRepository
 import io.github.simon1uo.autopilot.model.Task
-import java.util.Calendar
+import java.time.Instant
+import java.time.ZoneId
 
-/**
- * 定时调度器：
- * - 计算下一次触发时刻(毫秒)。
- * - 用 setAlarmClock(可在 Doze 下唤醒) 或 setExactAndAllowWhileIdle。
- */
 object Scheduler {
+    private const val TAG = "Scheduler"
 
-    private fun alarmManager(ctx: Context) =
-        ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    private fun manager(ctx: Context) = ctx.getSystemService(AlarmManager::class.java)
 
-    /** pendingIntent 的 requestCode 用 task.id 的低位，保证同一任务可取消。 */
-    private fun pendingIntent(ctx: Context, task: Task, flags: Int): PendingIntent {
-        val intent = Intent(ctx, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_FIRE
-            putExtra(AlarmReceiver.EXTRA_TASK_ID, task.id)
-        }
-        return PendingIntent.getBroadcast(
-            ctx,
-            task.id.toInt(),
-            intent,
-            flags or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+    private fun fireIntent(ctx: Context, task: Task) = Intent(ctx, AlarmReceiver::class.java).apply {
+        action = AlarmReceiver.ACTION_FIRE
+        putExtra(AlarmReceiver.EXTRA_TASK_ID, task.id)
     }
 
-    fun canScheduleExact(ctx: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
-        return alarmManager(ctx).canScheduleExactAlarms()
-    }
+    fun canScheduleExact(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager(ctx).canScheduleExactAlarms()
 
-    /** 调度一个任务（若 enabled 且有效）。返回下次触发时间 ms，或 null。 */
     fun schedule(ctx: Context, task: Task): Long? {
-        if (!task.enabled) { cancel(ctx, task); return null }
-        val next = nextTriggerMillis(task) ?: run { cancel(ctx, task); return null }
-        val pi = pendingIntent(ctx, task, PendingIntent.FLAG_IMMUTABLE)
-
-        try {
-            if (canScheduleExact(ctx)) {
-                // 优先 setAlarmClock，可在待机/Doze 中准时唤醒
-                val info = AlarmManager.AlarmClockInfo(next, null)
-                alarmManager(ctx).setAlarmClock(info, pi)
-            } else {
-                // 无精确闹钟权限：退化为 setAndAllowWhileIdle（可能不准）
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    alarmManager(ctx).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
-                } else {
-                    alarmManager(ctx).set(AlarmManager.RTC_WAKEUP, next, pi)
-                }
-            }
-        } catch (e: SecurityException) {
-            alarmManager(ctx).set(AlarmManager.RTC_WAKEUP, next, pi)
+        val next = if (task.enabled) nextTriggerMillis(task) else null
+        if (next == null) {
+            cancel(ctx, task)
+            return null
         }
-        return next
+        val logger = AppLogger(ctx)
+        return try {
+            val alarm = manager(ctx)
+            cancelLegacy(ctx, task)
+            val intent = fireIntent(ctx, task).apply {
+                data = Uri.parse("autopilot://alarm/${task.id}")
+                putExtra(AlarmReceiver.EXTRA_SCHEDULED_AT, next)
+            }
+            val operation = PendingIntent.getBroadcast(ctx, 0, intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val exact = if (canScheduleExact(ctx)) {
+                val showIntent = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java),
+                    PendingIntent.FLAG_IMMUTABLE)
+                try {
+                    alarm.setAlarmClock(AlarmManager.AlarmClockInfo(next, showIntent), operation)
+                    true
+                } catch (e: SecurityException) {
+                    logger.warn(TAG, "Exact alarm denied taskId=${task.id}: ${e.message}")
+                    false
+                }
+            } else false
+            if (!exact) alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, operation)
+            logger.info(TAG, "Scheduled taskId=${task.id} scheduledAt=$next exact=$exact")
+            next
+        } catch (e: RuntimeException) {
+            logger.error(TAG, "Schedule failed taskId=${task.id}: ${e.message}")
+            null
+        }
+    }
+
+    private fun cancelLegacy(ctx: Context, task: Task) {
+        PendingIntent.getBroadcast(ctx, task.id.toInt(), fireIntent(ctx, task),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE)?.let {
+            manager(ctx).cancel(it)
+            it.cancel()
+        }
     }
 
     fun cancel(ctx: Context, task: Task) {
-        alarmManager(ctx).cancel(pendingIntent(ctx, task, PendingIntent.FLAG_IMMUTABLE))
+        try {
+            cancelLegacy(ctx, task)
+            val intent = fireIntent(ctx, task).setData(Uri.parse("autopilot://alarm/${task.id}"))
+            PendingIntent.getBroadcast(ctx, 0, intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE)?.let {
+                manager(ctx).cancel(it)
+                it.cancel()
+                AppLogger(ctx).info(TAG, "Cancelled taskId=${task.id}")
+            }
+        } catch (e: RuntimeException) {
+            AppLogger(ctx).error(TAG, "Cancel failed taskId=${task.id}: ${e.message}")
+        }
     }
 
-    /** 计算“最近一次未来触发时刻”。 */
-    fun nextTriggerMillis(task: Task): Long? {
-        val now = Calendar.getInstance()
-        val candidates = mutableListOf<Long>()
+    fun scheduleAll(ctx: Context): Int = TaskRepository(ctx).load().count { schedule(ctx, it) != null }
 
-        if (task.intervalMinutes > 0) {
-            // 间隔模式：从现在起 intervalMinutes 之后（简单可靠）
-            candidates.add(now.timeInMillis + task.intervalMinutes * 60_000L)
-        } else {
-            // 每天固定 HH:mm + 选中的星期
-            val curDow = (now.get(Calendar.DAY_OF_WEEK) + 5) % 7 // 转成 0=周一
-            for (d in 0 until 7) {
-                if (!task.daysOfWeek[d]) continue
-                val c = Calendar.getInstance().apply {
-                    set(Calendar.HOUR_OF_DAY, task.hour)
-                    set(Calendar.MINUTE, task.minute)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }
-                var delta = (d - curDow + 7) % 7
-                if (delta == 0 && c.timeInMillis <= now.timeInMillis) delta = 7
-                c.add(Calendar.DAY_OF_YEAR, delta)
-                candidates.add(c.timeInMillis)
-            }
+    fun cancelAll(ctx: Context) = TaskRepository(ctx).load().forEach { cancel(ctx, it) }
+
+    fun nextTriggerMillis(task: Task): Long? = computeNextTriggerMillis(task, System.currentTimeMillis())
+
+    fun computeNextTriggerMillis(task: Task, nowMillis: Long): Long? {
+        if (task.intervalMinutes > 0) return nowMillis + task.intervalMinutes * 60_000L
+        if (task.hour !in 0..23 || task.minute !in 0..59) return null
+        val zone = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        for (offset in 0L..7L) {
+            val date = today.plusDays(offset)
+            if (task.daysOfWeek.getOrNull(date.dayOfWeek.value - 1) != true) continue
+            val localTime = date.atTime(task.hour, task.minute)
+            val candidate = localTime.atZone(zone).toInstant().toEpochMilli()
+            if (candidate > nowMillis) return candidate
         }
-        return candidates.minOrNull()
+        return null
     }
 }

@@ -1,5 +1,8 @@
 package io.github.simon1uo.autopilot.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,6 +11,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import io.github.simon1uo.autopilot.model.HistoryEntry
+import io.github.simon1uo.autopilot.model.StepStatus
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.simon1uo.autopilot.ui.theme.*
@@ -63,4 +72,57 @@ fun Pill(
         modifier.clip(RoundedCornerShape(50)).background(bg ?: c.cardHigh).padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = MaterialTheme.typography.labelSmall, color = fg ?: c.textSecondary) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun Segments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val c = LocalAutoColors.current
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        labels.forEachIndexed { index, label ->
+            SegmentedButton(
+                selected = selected == index,
+                onClick = { onSelect(index) },
+                shape = SegmentedButtonDefaults.itemShape(index, labels.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = c.accent, activeContentColor = c.onAccent,
+                    activeBorderColor = c.accent, inactiveContainerColor = c.bg,
+                    inactiveContentColor = c.textPrimary, inactiveBorderColor = c.hairline,
+                ),
+                icon = {},
+            ) { Text(label, style = MaterialTheme.typography.labelMedium) }
+        }
+    }
+}
+
+internal fun HistoryEntry.resultStatus(): StepStatus = when {
+    steps.any { it.status == StepStatus.FAILED } -> StepStatus.FAILED
+    steps.any { it.status == StepStatus.RESTRICTED } || warningCount > 0 -> StepStatus.RESTRICTED
+    success -> StepStatus.SUCCESS
+    else -> StepStatus.FAILED
+}
+
+internal fun StepStatus.displayName() = when (this) {
+    StepStatus.SUCCESS -> "成功"
+    StepStatus.RESTRICTED -> "受限"
+    StepStatus.FAILED -> "失败"
+    StepStatus.SKIPPED -> "已跳过"
+}
+
+@Composable
+internal fun statusColor(status: StepStatus): Color {
+    val colors = LocalAutoColors.current
+    return when (status) {
+        StepStatus.SUCCESS -> colors.accent
+        StepStatus.RESTRICTED -> if (colors.isDark) Color(0xFFFFC470) else Color(0xFF875000)
+        StepStatus.FAILED -> colors.danger
+        StepStatus.SKIPPED -> colors.textSecondary
+    }
+}
+
+internal fun formatTimestamp(timestamp: Long, pattern: String = "MM-dd HH:mm:ss") =
+    SimpleDateFormat(pattern, Locale.getDefault()).format(Date(timestamp))
+
+internal fun copyText(ctx: Context, label: String, text: String) {
+    ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
 }

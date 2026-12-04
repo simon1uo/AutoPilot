@@ -12,6 +12,8 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,8 +21,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simon1uo.autopilot.engine.Permissions
+import io.github.simon1uo.autopilot.data.SettingsStore
+import io.github.simon1uo.autopilot.model.Action
+import io.github.simon1uo.autopilot.model.HistoryEntry
 import io.github.simon1uo.autopilot.model.Task
 import io.github.simon1uo.autopilot.ui.theme.*
 
@@ -28,22 +34,32 @@ import io.github.simon1uo.autopilot.ui.theme.*
 @Composable
 fun TaskListScreen(
     vm: TaskViewModel,
-    onNew: () -> Unit,
+    onNew: (Task) -> Unit,
     onEdit: (Task) -> Unit,
     onOpenSettings: () -> Unit = {},
-    onOpenHistory: () -> Unit = {},
+    onOpenHistory: (Long) -> Unit,
 ) {
     val tasks by vm.tasks.collectAsStateWithLifecycle()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val latest by vm.latestHistoryByTask.collectAsStateWithLifecycle()
+    val running by vm.runningTaskId.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val c = LocalAutoColors.current
 
     // 搜索 & 筛选 & 批量
-    var query by remember { mutableStateOf("") }
-    var showFilter by remember { mutableStateOf(false) }
-    var showOnlyEnabled by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var showFilter by rememberSaveable { mutableStateOf(false) }
+    var showOnlyEnabled by rememberSaveable { mutableStateOf(false) }
     var selectionMode by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<Long>() }
     var refreshing by remember { mutableStateOf(false) }
+    var showTemplates by remember { mutableStateOf(false) }
+    var readiness by remember { mutableStateOf(Permissions.readUnattendedReadiness(ctx)) }
+    LifecycleResumeEffect(ctx) {
+        readiness = Permissions.readUnattendedReadiness(ctx)
+        onPauseOrDispose {}
+    }
+    val scope = rememberCoroutineScope()
 
     val filtered = remember(tasks, query, showOnlyEnabled) {
         tasks.filter { t ->
@@ -53,13 +69,16 @@ fun TaskListScreen(
     }
 
     fun doRefresh() {
-        refreshing = true
-        vm.reload()
-        refreshing = false
+        scope.launch {
+            refreshing = true
+            vm.reloadAll().join()
+            readiness = Permissions.readUnattendedReadiness(ctx)
+            refreshing = false
+        }
     }
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+        Column(Modifier.fillMaxSize().imePadding()) {
             // ===== Header =====
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -69,7 +88,6 @@ fun TaskListScreen(
                         color = c.textTertiary, style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                IconButton(onClick = onOpenHistory) { Icon(Icons.Outlined.History, "执行历史", tint = c.textSecondary) }
                 IconButton(onClick = {
                     selectionMode = !selectionMode
                     if (!selectionMode) selected.clear()
@@ -79,7 +97,6 @@ fun TaskListScreen(
                         "选择", tint = if (selectionMode) c.accent else c.textSecondary,
                     )
                 }
-                IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, "设置", tint = c.textSecondary) }
             }
 
             // ===== Search bar（紧凑胶囊 + 可展开筛选）=====
@@ -95,7 +112,7 @@ fun TaskListScreen(
                     )
                     // 筛选开关（圆形图标钮）
                     Box(
-                        Modifier.size(42.dp).clip(RoundedCornerShape(50))
+                        Modifier.size(48.dp).clip(RoundedCornerShape(50))
                             .background(if (showFilter || showOnlyEnabled) c.accent else c.card)
                             .clickable { showFilter = !showFilter },
                         contentAlignment = Alignment.Center,
@@ -134,8 +151,7 @@ fun TaskListScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            if (!Permissions.isGranted(ctx, Permissions.Perm.EXACT_ALARM) && Permissions.isRelevant(ctx, Permissions.Perm.EXACT_ALARM))
-                ExactAlarmBanner(ctx)
+            ReadinessCard(readiness, onOpenSettings)
 
             // ===== 批量操作条 =====
             if (selectionMode) {
@@ -147,7 +163,7 @@ fun TaskListScreen(
                     Text("已选 ${selected.size}", color = c.accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     TextButton(onClick = { vm.setEnabledMany(selected.toSet(), true); selected.clear() }, enabled = selected.isNotEmpty()) { Text("启用", color = c.accent) }
                     TextButton(onClick = { vm.setEnabledMany(selected.toSet(), false); selected.clear() }, enabled = selected.isNotEmpty()) { Text("停用", color = c.textSecondary) }
-                    TextButton(onClick = { vm.deleteMany(selected.toSet()); selected.clear(); selectionMode = false }) { Text("删除", color = c.danger) }
+                    TextButton(enabled = selected.isNotEmpty(), onClick = { vm.deleteMany(selected.toSet()); selected.clear(); selectionMode = false }) { Text("删除", color = c.danger) }
                 }
             }
 
@@ -168,14 +184,15 @@ fun TaskListScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     LazyColumn(
-                        Modifier.fillMaxSize(),
+                        Modifier.fillMaxSize(), state = listState,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 120.dp),
                     ) {
                         items(filtered.size, key = { filtered[it].id }) { i ->
                             val task = filtered[i]
                             TaskCard(
-                                task = task,
+                                task = task, latest = latest[task.id], running = running == task.id,
+                                onHistory = { onOpenHistory(task.id) },
                                 nextText = if (task.enabled) vm.nextTimeText(task) else "已停用",
                                 selectionMode = selectionMode,
                                 selected = selected.contains(task.id),
@@ -185,7 +202,7 @@ fun TaskListScreen(
                                 onToggle = { vm.toggle(task) },
                                 onClick = { if (selectionMode) { if (selected.contains(task.id)) selected.remove(task.id) else selected.add(task.id) } else onEdit(task) },
                                 onTrigger = { vm.triggerNow(task) },
-                                onDelete = { vm.delete(task) },
+                                onDelete = { vm.deleteMany(setOf(task.id)) },
                                 onClone = { vm.clone(task) },
                             )
                         }
@@ -196,24 +213,54 @@ fun TaskListScreen(
 
         if (!selectionMode) {
             ExtendedFloatingActionButton(
-                onClick = onNew,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp).navigationBarsPadding(),
+                onClick = { showTemplates = true },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
                 containerColor = c.accent, contentColor = c.onAccent, shape = RoundedCornerShape(20.dp),
                 icon = { Icon(Icons.Default.Add, null, tint = c.onAccent) },
                 text = { Text("新建任务", fontWeight = FontWeight.Bold, color = c.onAccent) },
             )
         }
     }
+    if (showTemplates) {
+        val enabled = SettingsStore(ctx).newTaskEnabledByDefault
+        AlertDialog(
+            onDismissRequest = { showTemplates = false },
+            title = { Text("选择任务模板") },
+            text = {
+                Column {
+                    val templates = listOf(
+                        Triple("定时亮屏开 App", "点亮屏幕后启动指定 App", listOf(Action.wake(), Action.launch(""))),
+                        Triple("定时音量提醒", "设置媒体音量并发送通知", listOf(Action.volume(), Action.notify())),
+                        Triple("空白任务", "从空动作序列开始", emptyList()),
+                    )
+                    templates.forEach { (title, description, actions) ->
+                        ListItem(
+                            headlineContent = { Text(title) },
+                            supportingContent = { Text(description) },
+                            modifier = Modifier.clickable {
+                                showTemplates = false
+                                onNew(Task(name = if (actions.isEmpty()) "新任务" else title, enabled = enabled, actions = actions))
+                            },
+                            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showTemplates = false }) { Text("取消") } },
+        )
+    }
 }
 
 /** 紧凑胶囊搜索框：小号字、约 44dp 高 */
 @Composable
-fun CompactSearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+fun CompactSearchField(
+    value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = "搜索任务或应用",
+) {
     val c = LocalAutoColors.current
     OutlinedTextField(
         value = value, onValueChange = onChange,
-        modifier = modifier.height(46.dp),
-        placeholder = { Text("搜索任务或应用", color = c.textTertiary, style = MaterialTheme.typography.bodySmall) },
+        modifier = modifier.heightIn(min = 52.dp),
+        placeholder = { Text(placeholder, color = c.textTertiary, style = MaterialTheme.typography.bodySmall) },
         leadingIcon = { Icon(Icons.Outlined.Search, null, tint = c.textTertiary, modifier = Modifier.size(18.dp)) },
         trailingIcon = {
             if (value.isNotEmpty()) IconButton(onClick = { onChange("") }, modifier = Modifier.size(32.dp)) {
@@ -231,29 +278,49 @@ fun CompactSearchField(value: String, onChange: (String) -> Unit, modifier: Modi
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ExactAlarmBanner(ctx: android.content.Context) {
+private fun ReadinessCard(readiness: io.github.simon1uo.autopilot.engine.UnattendedReadiness, onSettings: () -> Unit) {
     val c = LocalAutoColors.current
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp)).background(c.cardHigh).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.Schedule, null, tint = c.accent, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Text("需授予精确闹钟权限才能准时唤醒", color = c.textSecondary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-        TextButton(onClick = { Permissions.openSettingsFor(ctx, Permissions.Perm.EXACT_ALARM) }) { Text("授权", color = c.accent, fontWeight = FontWeight.Bold) }
+    val ctx = LocalContext.current
+    val permissions = listOf(
+        Triple("精确闹钟", readiness.canScheduleExact, Permissions.Perm.EXACT_ALARM),
+        Triple("电池白名单", readiness.ignoringBatteryOpt, Permissions.Perm.BATTERY_OPT),
+        Triple("悬浮窗", readiness.canDrawOverlays, Permissions.Perm.OVERLAY),
+    )
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)
+        .clip(RoundedCornerShape(14.dp)).background(c.card).padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("无人值守就绪度", Modifier.weight(1f), color = c.textPrimary, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = onSettings) { Text("权限中心") }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            permissions.forEach { (label, granted, permission) ->
+                if (granted) Pill("$label · 就绪", fg = c.textSecondary)
+                else FilterChip(
+                    selected = false, onClick = { if (!Permissions.openSettingsFor(ctx, permission)) onSettings() },
+                    label = { Text("$label · 去授权", color = statusColor(io.github.simon1uo.autopilot.model.StepStatus.RESTRICTED)) },
+                )
+            }
+        }
+        if (readiness.isDeviceLocked) {
+            Text("设备处于强锁屏，后台打开外部 App 会受阻。",
+                Modifier.padding(vertical = 8.dp), color = statusColor(io.github.simon1uo.autopilot.model.StepStatus.RESTRICTED),
+                style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TaskCard(
-    task: Task, nextText: String, selectionMode: Boolean, selected: Boolean,
+    task: Task, latest: HistoryEntry?, running: Boolean, onHistory: () -> Unit, nextText: String, selectionMode: Boolean, selected: Boolean,
     onToggleSelect: () -> Unit, onToggle: () -> Unit, onClick: () -> Unit,
     onTrigger: () -> Unit, onDelete: () -> Unit, onClone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalAutoColors.current
+    var menuOpen by remember { mutableStateOf(false) }
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
             .background(if (selected) c.cardHigh else c.card)
@@ -270,27 +337,48 @@ fun TaskCard(
             Column(Modifier.weight(1f)) {
                 Text(task.name, color = c.textPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Spacer(Modifier.height(3.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(task.timeText, color = c.accent, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (task.enabled) "· 下次 $nextText" else "· 已停用", color = c.textTertiary, style = MaterialTheme.typography.bodySmall)
-                }
+                Text(if (task.intervalMinutes > 0) task.timeText else "${task.timeText} · ${task.periodText()}",
+                    color = c.accent, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                Text(if (task.enabled) "下次 $nextText" else "已停用", color = c.textSecondary,
+                    style = MaterialTheme.typography.bodySmall)
             }
             if (!selectionMode) NeonSwitch(task.enabled) { onToggle() }
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             task.actions.take(3).forEach { a -> Pill(a.type.label) }
             if (task.actions.size > 3) Pill("+${task.actions.size - 3}")
         }
         if (!selectionMode) {
-            Spacer(Modifier.height(14.dp)); Hairline(); Spacer(Modifier.height(10.dp))
+            if (running) {
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(Modifier.size(14.dp), color = c.accent, strokeWidth = 2.dp)
+                    Text("正在执行", color = c.accent, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            latest?.let { entry ->
+                TextButton(onClick = onHistory) {
+                    Text("上次 ${formatTimestamp(entry.startedAt, "HH:mm")} ${entry.resultStatus().displayName()}",
+                        color = statusColor(entry.resultStatus()))
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Hairline()
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onTrigger) { Icon(Icons.Outlined.PlayArrow, "立即执行", tint = c.accent, modifier = Modifier.size(22.dp)) }
-                Text("立即执行", color = c.textSecondary, style = MaterialTheme.typography.labelSmall)
+                TextButton(onClick = onTrigger) {
+                    Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(20.dp))
+                    Text("立即执行")
+                }
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = onClone) { Icon(Icons.Outlined.ContentCopy, "复制", tint = c.textTertiary, modifier = Modifier.size(20.dp)) }
-                IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, "删除", tint = c.textTertiary, modifier = Modifier.size(20.dp)) }
+                Box {
+                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "更多操作", tint = c.textSecondary) }
+                    DropdownMenu(menuOpen, { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("查看任务日志") }, onClick = { menuOpen = false; onHistory() })
+                        DropdownMenuItem(text = { Text("删除任务", color = c.danger) }, onClick = { menuOpen = false; onDelete() })
+                    }
+                }
             }
         }
     }
@@ -303,4 +391,16 @@ fun NeonSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
         checkedThumbColor = c.onAccent, checkedTrackColor = c.accent,
         uncheckedThumbColor = c.textTertiary, uncheckedTrackColor = c.cardHigh, uncheckedBorderColor = c.hairline,
     ))
+}
+
+
+private fun Task.periodText(): String {
+    val selected = (0..6).filter { daysOfWeek.getOrNull(it) == true }
+    return when (selected) {
+        (0..6).toList() -> "每天"
+        (0..4).toList() -> "工作日"
+        listOf(5, 6) -> "周末"
+        emptyList<Int>() -> "未选星期"
+        else -> "周" + selected.joinToString("、") { listOf("一", "二", "三", "四", "五", "六", "日")[it] }
+    }
 }

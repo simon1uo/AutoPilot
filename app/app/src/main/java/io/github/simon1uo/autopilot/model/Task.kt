@@ -21,6 +21,9 @@ data class Task(
     val actions: List<Action> = listOf(Action.wake(), Action.launch("", "", "")),
     /* 列表展示顺序（越小越靠前） */
     val order: Int = 0,
+    val retryCount: Int = 1,
+    val continueOnError: Boolean = true,
+    val wakeHoldSeconds: Int = 10,
 ) {
     val hasAnyDay: Boolean get() = daysOfWeek.any { it }
     val timeText: String get() =

@@ -14,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import io.github.simon1uo.autopilot.control.HttpServerService
 import io.github.simon1uo.autopilot.data.SettingsStore
 import io.github.simon1uo.autopilot.engine.AppUpdater
 import io.github.simon1uo.autopilot.engine.UpdateChecker

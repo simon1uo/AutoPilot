@@ -1,5 +1,7 @@
 package io.github.simon1uo.autopilot.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -8,18 +10,32 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import io.github.simon1uo.autopilot.engine.CoreActions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -28,10 +44,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import io.github.simon1uo.autopilot.model.*
 import io.github.simon1uo.autopilot.ui.theme.*
 
-data class AppEntry(val label: String, val pkg: String, val activity: String)
+private data class AppEntry(val label: String, val pkg: String, val activity: String)
 
 /** 动作列表行的稳定标识（增删时保持身份，避免 LazyColumn 复用错位） */
 data class ActionItem(val uid: Long, val action: Action)
@@ -39,19 +58,38 @@ data class ActionItem(val uid: Long, val action: Action)
 private var uidSeq = 0L
 private fun nextUid(): Long = ++uidSeq
 
-private fun List<Action>.toItems(): MutableList<ActionItem> = map { ActionItem(nextUid(), it) }.toMutableList()
+private fun List<Action>.toItems() = map { ActionItem(nextUid(), it) }.toMutableStateList()
 private fun List<ActionItem>.toActions(): List<Action> = map { it.action }
+
+private val actionItemsSaver = listSaver<SnapshotStateList<ActionItem>, String>(
+    save = { items -> items.map { Json.encodeToString(it.action) } },
+    restore = { saved -> saved.map { Json.decodeFromString<Action>(it) }.toItems() },
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TaskEditScreen(initial: Task, onSave: (Task) -> Unit, onCancel: () -> Unit) {
+fun TaskEditScreen(
+    initial: Task,
+    isNew: Boolean,
+    onSave: (Task, () -> Unit) -> Unit,
+    onCancel: () -> Unit,
+    active: Boolean = true,
+) {
     val c = LocalAutoColors.current
-    var name by remember { mutableStateOf(initial.name) }
-    var hour by remember { mutableStateOf(initial.hour) }
-    var minute by remember { mutableStateOf(initial.minute) }
-    var days by remember { mutableStateOf(initial.daysOfWeek) }
-    var interval by remember { mutableStateOf(initial.intervalMinutes) }
-    val items = remember { initial.actions.toItems() }
+    var name by rememberSaveable { mutableStateOf(initial.name) }
+    var hour by rememberSaveable { mutableStateOf(initial.hour.coerceIn(0, 23)) }
+    var minute by rememberSaveable { mutableStateOf(initial.minute.coerceIn(0, 59)) }
+    var days by rememberSaveable { mutableStateOf(List(7) { initial.daysOfWeek.getOrNull(it) == true }) }
+    var intervalMode by rememberSaveable { mutableStateOf(initial.intervalMinutes > 0) }
+    var intervalText by rememberSaveable { mutableStateOf(initial.intervalMinutes.takeIf { it > 0 }?.toString().orEmpty()) }
+    val items = rememberSaveable(saver = actionItemsSaver) { initial.actions.toItems() }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var retryCount by rememberSaveable { mutableIntStateOf(initial.retryCount) }
+    var continueOnError by rememberSaveable { mutableStateOf(initial.continueOnError) }
+    var wakeHold by rememberSaveable { mutableIntStateOf(initial.wakeHoldSeconds) }
+    var showDiscard by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var validation by remember { mutableStateOf<String?>(null) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showAddSheet by remember { mutableStateOf(false) }
     var editingUid by remember { mutableStateOf<Long?>(null) }
@@ -60,16 +98,35 @@ fun TaskEditScreen(initial: Task, onSave: (Task) -> Unit, onCancel: () -> Unit) 
     // 拖拽状态（仅作用于动作列表的拖拽手柄）
     var draggingUid by remember { mutableStateOf<Long?>(null) }
     var dragOffset by remember { mutableStateOf(0f) }
-    val rowHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
+    val interval = if (intervalMode) intervalText.toIntOrNull() ?: 0 else 0
+    val draft = initial.copy(
+        name = name, hour = hour, minute = minute, daysOfWeek = days, intervalMinutes = interval,
+        actions = items.toActions(), retryCount = retryCount, continueOnError = continueOnError,
+        wakeHoldSeconds = wakeHold,
+    )
+
+    fun requestBack() {
+        if (saving) return
+        if (draft != initial || intervalMode != (initial.intervalMinutes > 0)) showDiscard = true
+        else onCancel()
+    }
+    BackHandler(enabled = active) { requestBack() }
 
     fun saveTask() {
-        // 校验：启动 App 动作必须选了目标 App
         val bad = items.firstOrNull { it.action.type == ActionType.LAUNCH_APP && it.action.packageName.isBlank() }
-        if (bad != null) { editingUid = bad.uid; return }
-        onSave(initial.copy(
-            name = name.ifBlank { "新任务" }, hour = hour, minute = minute,
-            daysOfWeek = days, intervalMinutes = interval, actions = items.toActions(),
-        ))
+        validation = when {
+            intervalMode && interval <= 0 -> "请输入大于 0 的间隔分钟数"
+            !intervalMode && days.none { it } -> "固定时间模式至少选择一天"
+            items.isEmpty() -> "请至少添加一个动作"
+            bad != null -> "请为启动 App 动作选择目标"
+            else -> null
+        }
+        if (validation != null) {
+            if (bad != null) editingUid = bad.uid
+            return
+        }
+        saving = true
+        onSave(draft.copy(name = name.trim().ifBlank { "新任务" })) { saving = false }
     }
 
     /** 添加动作：需要配置的类型自动弹出配置框；无需配置的直接加 */
@@ -87,15 +144,19 @@ fun TaskEditScreen(initial: Task, onSave: (Task) -> Unit, onCancel: () -> Unit) 
     }
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+        Column(Modifier.fillMaxSize().imePadding()) {
             // Top bar
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onCancel) { Icon(Icons.Default.ArrowBack, "返回", tint = c.textPrimary) }
-                Text(if (initial.actions.size <= 2 && initial.name == "新任务") "新建任务" else "编辑任务",
+                IconButton(onClick = { requestBack() }, enabled = !saving) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = c.textPrimary) }
+                Text(if (isNew) "新建任务" else "编辑任务",
                     color = c.textPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                IconButton(onClick = { saveTask() }) { Icon(Icons.Default.Check, "保存", tint = c.accent) }
+                IconButton(onClick = { saveTask() }, enabled = !saving) { Icon(Icons.Default.Check, "保存", tint = c.accent) }
             }
             Hairline()
+            validation?.let { message ->
+                Text(message, Modifier.fillMaxWidth().background(c.card).padding(horizontal = 20.dp, vertical = 10.dp),
+                    color = c.danger, style = MaterialTheme.typography.bodySmall)
+            }
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -106,34 +167,49 @@ fun TaskEditScreen(initial: Task, onSave: (Task) -> Unit, onCancel: () -> Unit) 
                 item { FieldLabel("任务名称") }
                 item { NeonTextField(name, { name = it }, "给任务起个名字") }
 
-                item { FieldLabel("触发时间") }
+                item { FieldLabel("调度模式") }
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { showTimePicker = true }, shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent)) {
+                    Segments(listOf("固定时间", "间隔循环"), if (intervalMode) 1 else 0) {
+                        intervalMode = it == 1
+                        validation = null
+                    }
+                }
+                if (intervalMode) {
+                    item {
+                        NeonTextField(intervalText, { intervalText = it.filter(Char::isDigit); validation = null },
+                            "间隔分钟数", KeyboardType.Number)
+                    }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(15 to "15 分钟", 30 to "30 分钟", 60 to "1 小时").forEach { (value, label) ->
+                                FilterChip(intervalText == value.toString(), onClick = { intervalText = value.toString(); validation = null },
+                                    label = { Text(label) })
+                            }
+                        }
+                    }
+                } else {
+                    item {
+                        OutlinedButton(onClick = { showTimePicker = true }, shape = RoundedCornerShape(14.dp)) {
                             Icon(Icons.Outlined.Schedule, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(String.format("%02d:%02d", hour, minute), fontWeight = FontWeight.Bold)
                         }
-                        Spacer(Modifier.width(4.dp))
                     }
-                }
-                item {
-                    NeonTextField(
-                        value = if (interval == 0) "" else interval.toString(),
-                        onChange = { interval = it.filter { ch -> ch.isDigit() }.toIntOrNull() ?: 0 },
-                        placeholder = "重复间隔（分钟，0 = 不启用）",
-                        keyboardType = KeyboardType.Number,
-                    )
-                }
-
-                if (interval == 0) {
-                    item { FieldLabel("星期") }
                     item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val labels = listOf("一","二","三","四","五","六","日")
-                            labels.forEachIndexed { i, lb ->
-                                DayChip(lb, days[i]) { days = days.toMutableList().also { it[i] = !it[i] } }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("每天" to List(7) { true }, "工作日" to List(7) { it < 5 },
+                                "周末" to List(7) { it >= 5 }).forEach { (label, preset) ->
+                                FilterChip(days == preset, onClick = { days = preset; validation = null }, label = { Text(label) })
+                            }
+                        }
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("一", "二", "三", "四", "五", "六", "日").forEachIndexed { index, label ->
+                                DayChip(label, days[index], Modifier.weight(1f)) {
+                                    days = days.toMutableList().also { it[index] = !it[index] }
+                                    validation = null
+                                }
                             }
                         }
                     }
@@ -148,27 +224,38 @@ fun TaskEditScreen(initial: Task, onSave: (Task) -> Unit, onCancel: () -> Unit) 
                     }
                 }
 
-                itemsIndexed(items, key = { _, it -> it.uid }) { i, item ->
+                itemsIndexed(items, key = { _, it -> it.uid }) { _, item ->
                     val isDragging = draggingUid == item.uid
                     ActionRow(
                         action = item.action,
-                        index = i,
-                        total = items.size,
-                        isDragging = isDragging,
-                        dragOffset = if (isDragging) dragOffset else 0f,
+                        onToggle = { enabled ->
+                            val current = items.indexOfFirst { it.uid == item.uid }
+                            if (current >= 0) items[current] = item.copy(action = item.action.copy(enabled = enabled))
+                        },
                         onEdit = { editingUid = item.uid },
-                        onDelete = { items.removeAt(i) },
+                        onDelete = { items.removeAll { it.uid == item.uid }; validation = null },
                         dragHandleModifier = Modifier.pointerInput(item.uid) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { draggingUid = item.uid; dragOffset = 0f },
                                 onDrag = { change, amount ->
                                     change.consume()
                                     dragOffset += amount.y
-                                    val curIdx = items.indexOfFirst { it.uid == item.uid }
-                                    if (dragOffset > rowHeightPx / 2 && curIdx < items.size - 1) {
-                                        moveByUid(curIdx, curIdx + 1); dragOffset -= rowHeightPx
-                                    } else if (dragOffset < -rowHeightPx / 2 && curIdx > 0) {
-                                        moveByUid(curIdx, curIdx - 1); dragOffset += rowHeightPx
+                                    val index = items.indexOfFirst { it.uid == item.uid }
+                                    val direction = if (amount.y > 0) 1 else -1
+                                    val target = items.getOrNull(index + direction)
+                                    val visibleItems = listState.layoutInfo.visibleItemsInfo
+                                    val currentLayout = visibleItems.firstOrNull { it.key == item.uid }
+                                    val targetLayout = visibleItems.firstOrNull { it.key == target?.uid }
+                                    if (currentLayout != null && targetLayout != null && targetLayout.index == currentLayout.index + direction) {
+                                        val center = currentLayout.offset + currentLayout.size / 2f + dragOffset
+                                        val threshold = targetLayout.offset + targetLayout.size / 2f
+                                        if ((center - threshold) * direction >= 0) {
+                                            moveByUid(index, index + direction)
+                                            val originalDistance = targetLayout.offset - currentLayout.offset
+                                            val movement = if (direction > 0)
+                                                originalDistance + targetLayout.size - currentLayout.size else originalDistance
+                                            dragOffset -= movement
+                                        }
                                     }
                                 },
                                 onDragEnd = { draggingUid = null; dragOffset = 0f },
@@ -193,12 +280,36 @@ fun TaskEditScreen(initial: Task, onSave: (Task) -> Unit, onCancel: () -> Unit) 
                         Spacer(Modifier.width(8.dp))
                         Text("添加动作", fontWeight = FontWeight.Bold)
                     }
-                    Spacer(Modifier.height(40.dp))
+                }
+                item {
+                    TextButton(onClick = { expanded = !expanded }) {
+                        Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("可靠性高级设置")
+                    }
+                }
+                if (expanded) {
+                    item {
+                        FieldLabel("关键动作重试次数")
+                        Segments(listOf("0 次", "1 次", "2 次", "3 次"), retryCount.coerceIn(0, 3)) { retryCount = it }
+                    }
+                    item { ToggleRow("步骤失败后继续", "关闭后，失败时跳过剩余步骤", continueOnError) { continueOnError = it } }
+                    item {
+                        FieldLabel("亮屏保持上限 $wakeHold 秒")
+                        Slider(wakeHold.coerceIn(5, 30).toFloat(), { wakeHold = it.toInt() },
+                            valueRange = 5f..30f, steps = 24)
+                    }
                 }
             }
         }
     }
 
+    if (showDiscard) AlertDialog(
+        onDismissRequest = { showDiscard = false },
+        title = { Text("放弃未保存更改？") },
+        confirmButton = { TextButton(onClick = onCancel) { Text("放弃更改", color = c.danger) } },
+        dismissButton = { TextButton(onClick = { showDiscard = false }) { Text("继续编辑") } },
+    )
     if (showTimePicker) TimePickerDialog(hour, minute, { h, m -> hour = h; minute = m; showTimePicker = false }, { showTimePicker = false })
     if (showAddSheet) AddActionSheet(
         onPick = { type -> addAction(type); showAddSheet = false },
@@ -208,10 +319,12 @@ fun TaskEditScreen(initial: Task, onSave: (Task) -> Unit, onCancel: () -> Unit) 
     if (editingItem != null) {
         ActionConfigDialog(
             action = editingItem.action,
+            wakeHoldSeconds = wakeHold,
             onSave = { updated ->
                 val idx = items.indexOfFirst { it.uid == editingItem.uid }
                 if (idx >= 0) items[idx] = editingItem.copy(action = updated)
                 editingUid = null
+                validation = null
             },
             onDismiss = { editingUid = null },
         )
@@ -262,10 +375,10 @@ fun NeonTextField(value: String, onChange: (String) -> Unit, placeholder: String
 }
 
 @Composable
-fun DayChip(label: String, selected: Boolean, onClick: () -> Unit) {
+fun DayChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = LocalAutoColors.current
     Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
+        modifier.heightIn(min = 48.dp).semantics { this.selected = selected }.clip(RoundedCornerShape(12.dp))
             .background(if (selected) c.accent else c.cardHigh)
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
@@ -274,8 +387,7 @@ fun DayChip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 fun ActionRow(
-    action: Action, index: Int, total: Int,
-    isDragging: Boolean, dragOffset: Float,
+    action: Action, onToggle: (Boolean) -> Unit,
     onEdit: () -> Unit, onDelete: () -> Unit,
     dragHandleModifier: Modifier, modifier: Modifier = Modifier,
 ) {
@@ -301,15 +413,18 @@ fun ActionRow(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(action.type.label, color = c.textPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                Text(action.summary(), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
-            }
-            // 空目标提示
-            if (action.type == ActionType.LAUNCH_APP && action.packageName.isBlank()) {
-                Pill("未选 App", bg = c.danger.copy(alpha = 0.15f), fg = c.danger)
+                val missingTarget = action.type == ActionType.LAUNCH_APP && action.packageName.isBlank()
+                Text(
+                    if (missingTarget) "请选择目标 App" else action.summary(),
+                    color = if (missingTarget) c.danger else c.textSecondary,
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
             Icon(Icons.Outlined.ChevronRight, null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
         }
-        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+        Switch(checked = action.enabled, onCheckedChange = onToggle,
+            modifier = Modifier.semantics { contentDescription = "启用 ${action.type.label}" })
+        IconButton(onClick = onDelete) {
             Icon(Icons.Outlined.Close, "删除", tint = c.textTertiary, modifier = Modifier.size(18.dp))
         }
     }
@@ -340,13 +455,17 @@ fun AddActionSheet(onPick: (ActionType) -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
-fun ActionConfigDialog(action: Action, onSave: (Action) -> Unit, onDismiss: () -> Unit) {
+fun ActionConfigDialog(action: Action, wakeHoldSeconds: Int, onSave: (Action) -> Unit, onDismiss: () -> Unit) {
     val c = LocalAutoColors.current
     var current by remember { mutableStateOf(action) }
     var showAppPicker by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var testing by remember { mutableStateOf(false) }
+    var result by remember(current) { mutableStateOf<StepLogEntry?>(null) }
     Dialog(onDismissRequest = onDismiss) {
         Card(colors = CardDefaults.cardColors(containerColor = c.card), shape = RoundedCornerShape(22.dp)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(action.type.label + " 设置", color = c.textPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 when (action.type) {
                     ActionType.WAIT -> NeonTextField(current.waitSeconds.toString(),
@@ -377,6 +496,22 @@ fun ActionConfigDialog(action: Action, onSave: (Action) -> Unit, onDismiss: () -
                 }
                 if (action.type == ActionType.LAUNCH_APP && current.packageName.isBlank()) {
                     Text("请先选择一个要启动的 App", color = c.danger, style = MaterialTheme.typography.labelSmall)
+                }
+                OutlinedButton(
+                    onClick = {
+                        val tested = current
+                        testing = true
+                        scope.launch {
+                            try { result = CoreActions.runSingleAction(ctx, tested, wakeHoldSeconds) }
+                            finally { testing = false }
+                        }
+                    }, enabled = !testing && (current.type != ActionType.LAUNCH_APP || current.packageName.isNotBlank()),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (testing) "正在试运行…" else "试运行此步") }
+                result?.let { step ->
+                    Text("${step.status.displayName()} · ${step.durationMs} ms", color = statusColor(step.status),
+                        style = MaterialTheme.typography.labelLarge)
+                    if (step.detail.isNotBlank()) Text(step.detail, color = c.textSecondary)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("取消", color = c.textSecondary) }
@@ -427,20 +562,24 @@ fun TimePickerDialog(hour: Int, minute: Int, onConfirm: (Int, Int) -> Unit, onDi
 }
 
 @Composable
-fun AppPickerDialog(onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
+private fun AppPickerDialog(onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
     val c = LocalAutoColors.current
     val ctx = LocalContext.current
     var query by remember { mutableStateOf("") }
-    val apps = remember {
-        val pm = ctx.packageManager
-        val intent = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
-        pm.queryIntentActivities(intent, 0).mapNotNull { ri ->
-            val ai = ri.activityInfo ?: return@mapNotNull null
-            AppEntry(ri.loadLabel(pm).toString(), ai.packageName, ai.name)
-        }.filter { it.pkg != ctx.packageName }.distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
+    val apps by produceState<List<AppEntry>?>(null, ctx) {
+        value = withContext(Dispatchers.IO) {
+            val pm = ctx.packageManager
+            val intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+            pm.queryIntentActivities(intent, 0).mapNotNull { info ->
+                val activity = info.activityInfo ?: return@mapNotNull null
+                AppEntry(info.loadLabel(pm).toString(), activity.packageName, activity.name)
+            }.filter { it.pkg != ctx.packageName }.distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
+        }
     }
+    val icons = remember { mutableMapOf<String, ImageBitmap>() }
     val filtered = remember(query, apps) {
-        if (query.isBlank()) apps else apps.filter { it.label.contains(query, true) || it.pkg.contains(query, true) }
+        apps.orEmpty().filter { it.label.contains(query, true) || it.pkg.contains(query, true) }
     }
     Dialog(onDismissRequest = onDismiss) {
         Card(Modifier.fillMaxWidth().fillMaxHeight(0.85f), colors = CardDefaults.cardColors(containerColor = c.card), shape = RoundedCornerShape(22.dp)) {
@@ -449,9 +588,25 @@ fun AppPickerDialog(onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 NeonTextField(query, { query = it }, "搜索应用")
                 Spacer(Modifier.height(8.dp))
+                if (apps == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                else if (filtered.isEmpty()) Text("没有匹配的应用", color = c.textSecondary)
                 LazyColumn(Modifier.weight(1f)) {
-                    itemsIndexed(filtered) { _, e ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(e) }.padding(vertical = 10.dp, horizontal = 6.dp)) {
+                    itemsIndexed(filtered, key = { _, app -> app.pkg }) { _, e ->
+                        val icon by produceState(icons[e.pkg], e.pkg) {
+                            if (value == null) value = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    ctx.packageManager.getApplicationIcon(e.pkg).toBitmap(96, 96).asImageBitmap()
+                                }.getOrNull()
+                            }?.also { icons[e.pkg] = it }
+                        }
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(e) }
+                            .padding(vertical = 10.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                                val appIcon = icon
+                                if (appIcon != null) Image(appIcon, null, Modifier.fillMaxSize())
+                                else Icon(Icons.Outlined.Apps, null, tint = c.textSecondary)
+                            }
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(e.label, color = c.textPrimary, fontWeight = FontWeight.Medium)
                                 Text(e.pkg, color = c.textTertiary, style = MaterialTheme.typography.labelSmall)

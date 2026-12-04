@@ -1,185 +1,250 @@
 package io.github.simon1uo.autopilot.engine
 
+import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.wifi.WifiManager
+import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.util.Log
+import io.github.simon1uo.autopilot.data.AppLogger
+import io.github.simon1uo.autopilot.data.HistoryRepository
+import io.github.simon1uo.autopilot.data.SettingsStore
 import io.github.simon1uo.autopilot.model.Action
 import io.github.simon1uo.autopilot.model.ActionType
+import io.github.simon1uo.autopilot.model.ExecutionEnvironment
+import io.github.simon1uo.autopilot.model.HistoryEntry
+import io.github.simon1uo.autopilot.model.StepLogEntry
+import io.github.simon1uo.autopilot.model.StepStatus
 import io.github.simon1uo.autopilot.model.Task
+import io.github.simon1uo.autopilot.model.summary
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-/**
- * 动作执行引擎：按顺序执行任务的动作序列。
- */
 object CoreActions {
-    private const val TAG = "AutoPilot/CoreActions"
+    private const val TAG = "CoreActions"
+    private val executionLock = Mutex()
 
-    /** 顺序执行一个任务的全部动作（挂起，支持等待）。 */
-    suspend fun runTask(ctx: Context, task: Task) {
-        Log.i(TAG, "runTask: ${task.name}, ${task.actions.size} actions")
-        val settings = io.github.simon1uo.autopilot.data.SettingsStore(ctx)
+    suspend fun runTask(
+        ctx: Context,
+        task: Task,
+        triggerSource: String = "MANUAL",
+        scheduledAt: Long? = null,
+        onProgress: (Int, Int, String) -> Unit = { _, _, _ -> },
+    ): HistoryEntry = executionLock.withLock {
+        val startedAt = System.currentTimeMillis()
+        val startedElapsed = SystemClock.elapsedRealtime()
+        val logger = AppLogger(ctx)
+        val power = ctx.getSystemService(PowerManager::class.java)
+        val screenOnBefore = power.isInteractive
+        val readiness = Permissions.readUnattendedReadiness(ctx)
+        val battery = ctx.getSystemService(BatteryManager::class.java)
+        val steps = mutableListOf<StepLogEntry>()
+        var aborted = false
+        logger.info(TAG, "Started taskId=${task.id} source=$triggerSource scheduledAt=$scheduledAt")
+
+        for ((index, action) in task.actions.withIndex()) {
+            onProgress(index + 1, task.actions.size, action.type.label)
+            val stepStart = SystemClock.elapsedRealtime()
+            var attempts = 0
+            val result = when {
+                aborted -> ActionResult(StepStatus.SKIPPED, "前一步执行失败，任务已中止")
+                !action.enabled -> ActionResult(StepStatus.SKIPPED, "此步骤已停用")
+                else -> {
+                    val maxAttempts = if (action.type == ActionType.LAUNCH_APP)
+                        1 + task.retryCount.coerceIn(0, 3) else 1
+                    var outcome: ActionResult
+                    do {
+                        attempts++
+                        outcome = executeSafely(ctx, action, task.wakeHoldSeconds)
+                        if (!outcome.retryable || attempts == maxAttempts) break
+                        logger.warn(TAG, "Retry taskId=${task.id} step=$index attempt=$attempts: ${outcome.detail}")
+                        delay(1_000)
+                    } while (true)
+                    outcome
+                }
+            }
+            if (result.status == StepStatus.FAILED && !task.continueOnError) aborted = true
+            val step = StepLogEntry(index, action.type, action.type.label, action.summary(),
+                result.status, SystemClock.elapsedRealtime() - stepStart, attempts, result.detail)
+            steps.add(step)
+            val message = "taskId=${task.id} step=$index type=${step.type} status=${step.status} " +
+                "attempts=$attempts durationMs=${step.durationMs} detail=${step.detail}"
+            when (result.status) {
+                StepStatus.FAILED -> logger.error(TAG, message)
+                StepStatus.RESTRICTED -> logger.warn(TAG, message)
+                else -> logger.info(TAG, message)
+            }
+        }
+
+        val failures = steps.count { it.status == StepStatus.FAILED }
+        val warnings = steps.count { it.status == StepStatus.RESTRICTED }
+        val success = failures == 0 && warnings == 0
+        val message = if (success) "执行成功（${steps.count { it.status == StepStatus.SUCCESS }} 步）"
+            else "$failures 步失败，$warnings 步受系统限制"
+        val entry = HistoryEntry(
+            taskId = task.id, taskName = task.name, timestamp = startedAt,
+            success = success, message = message,
+            stepLog = steps.map { "${it.label}: ${it.status}${if (it.detail.isBlank()) "" else " ${it.detail}"}" },
+            triggerSource = triggerSource, scheduledAt = scheduledAt,
+            startedAt = startedAt, finishedAt = System.currentTimeMillis(),
+            durationMs = SystemClock.elapsedRealtime() - startedElapsed,
+            driftMs = scheduledAt?.let { startedAt - it }, warningCount = warnings,
+            environment = ExecutionEnvironment(
+                screenOnBefore, power.isInteractive, readiness.isKeyguardLocked, readiness.isDeviceLocked,
+                battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 },
+                battery.isCharging, readiness.isDozeMode, readiness.canScheduleExact,
+                readiness.ignoringBatteryOpt, readiness.canDrawOverlays,
+            ),
+            steps = steps,
+        )
+        withContext(Dispatchers.IO) { HistoryRepository(ctx).add(entry) }
+        logger.info(TAG, "Finished taskId=${task.id} success=$success durationMs=${entry.durationMs} driftMs=${entry.driftMs} warnings=$warnings")
+        val settings = SettingsStore(ctx)
         if (settings.notifyOnTaskRun) {
-            notifyExtra(ctx, "AutoPilot", "任务「${task.name}」已执行", settings.notifySound)
+            runCatching { notify(ctx, "任务「${task.name}」$message", runNotification = true, sound = settings.notifySound) }
+                .onFailure { logger.warn(TAG, "Task completion notification failed: ${it.message}") }
         }
-        val stepLog = mutableListOf<String>()
-        var failed = 0
-        for ((idx, a) in task.actions.withIndex()) {
-            if (!a.enabled) { Log.i(TAG, "  [$idx] skipped(disabled) ${a.type}"); stepLog.add("${a.type}: skipped"); continue }
-            try {
-                Log.i(TAG, "  [$idx] exec ${a.type}")
-                execute(ctx, a)
-                stepLog.add("${a.type.label}: ok")
-            } catch (e: Exception) {
-                failed++
-                Log.e(TAG, "  [$idx] action ${a.type} failed: ${e.message}")
-                stepLog.add("${a.type.label}: 失败 ${e.message}")
-            }
+        entry
+    }
+
+    suspend fun runSingleAction(ctx: Context, action: Action, wakeHoldSeconds: Int = 10): StepLogEntry =
+        executionLock.withLock {
+            val startedAt = SystemClock.elapsedRealtime()
+            val result = if (action.enabled) executeSafely(ctx, action, wakeHoldSeconds)
+                else ActionResult(StepStatus.SKIPPED, "此步骤已停用")
+            StepLogEntry(0, action.type, action.type.label, action.summary(), result.status,
+                SystemClock.elapsedRealtime() - startedAt, if (action.enabled) 1 else 0, result.detail)
         }
+
+    private suspend fun executeSafely(ctx: Context, action: Action, wakeHoldSeconds: Int): ActionResult =
         try {
-            io.github.simon1uo.autopilot.data.HistoryRepository(ctx).add(
-                io.github.simon1uo.autopilot.model.HistoryEntry(
-                    taskId = task.id, taskName = task.name,
-                    success = failed == 0,
-                    message = if (failed == 0) "执行成功 (${task.actions.size} 步)" else "$failed 步失败",
-                    stepLog = stepLog,
-                )
-            )
-        } catch (e: Exception) { Log.e(TAG, "history save failed: ${e.message}") }
-    }
-
-    private suspend fun execute(ctx: Context, a: Action) {
-        when (a.type) {
-            ActionType.WAKE_SCREEN -> wakeScreen(ctx)
-            ActionType.LAUNCH_APP -> launchApp(ctx, a.packageName, a.activityName)
-            ActionType.WAIT -> delay(a.waitSeconds.coerceAtLeast(0) * 1000L)
-            ActionType.SET_VOLUME -> setVolume(ctx, a.volumePercent)
-            ActionType.TOGGLE_WIFI -> toggleWifi(ctx, a.turnOn)
-            ActionType.TOGGLE_BLUETOOTH -> toggleBluetooth(ctx, a.turnOn)
-            ActionType.NOTIFY -> notify(ctx, a.message)
-            ActionType.BEEP_VIBRATE -> beepAndVibrate(ctx)
-        }
-    }
-
-    /** WakeLock 点亮屏幕：SCREEN_BRIGHT|ACQUIRE_CAUSES_WAKEUP|ON_AFTER_RELEASE = 0x3000000A */
-    @Suppress("DEPRECATION")
-    fun wakeScreen(ctx: Context) {
-        try {
-            val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
-            if (!pm.isScreenOn) {
-                val wl = pm.newWakeLock(0x3000000A, "autopilot:wake").apply { setReferenceCounted(false) }
-                wl.acquire(1000L)
-                Log.i(TAG, "wakeScreen: acquired 0x3000000A")
-            } else Log.i(TAG, "wakeScreen: already on")
-        } catch (e: Exception) { Log.e(TAG, "wakeScreen failed: ${e.message}") }
-    }
-
-    fun launchApp(ctx: Context, pkg: String, activity: String): Boolean {
-        if (pkg.isBlank()) { Log.w(TAG, "launchApp: empty package"); return false }
-        return try {
-            val intent = Intent(Intent.ACTION_MAIN).apply {
-                if (activity.isNotBlank()) setClassName(pkg, activity) else setPackage(pkg)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            // 若没给 activity，用 launch intent 兜底
-            if (activity.isBlank()) {
-                val li = ctx.packageManager.getLaunchIntentForPackage(pkg)
-                if (li != null) { li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(li); return true }
-            }
-            ctx.startActivity(intent)
-            Log.i(TAG, "launchApp: $pkg/$activity")
-            true
+            execute(ctx, action, wakeHoldSeconds)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SecurityException) {
+            ActionResult(StepStatus.RESTRICTED, "权限或系统限制：${e.message}")
         } catch (e: Exception) {
-            Log.e(TAG, "launchApp exact failed: ${e.message}, fallback")
-            try {
-                val i = ctx.packageManager.getLaunchIntentForPackage(pkg)
-                if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(i); true } else false
-            } catch (e2: Exception) { Log.e(TAG, "fallback failed: ${e2.message}"); false }
+            ActionResult(StepStatus.FAILED, e.message ?: e.javaClass.simpleName)
         }
-    }
 
-    private fun setVolume(ctx: Context, percent: Int) {
-        try {
-            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            val target = (max * percent.coerceIn(0, 100) / 100f).toInt().coerceIn(0, max)
-            am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
-            Log.i(TAG, "setVolume: $percent% -> $target/$max")
-        } catch (e: Exception) { Log.e(TAG, "setVolume failed: ${e.message}") }
+    private suspend fun execute(ctx: Context, action: Action, holdSeconds: Int): ActionResult {
+        when (action.type) {
+            ActionType.WAKE_SCREEN -> return wakeScreen(ctx, holdSeconds)
+            ActionType.LAUNCH_APP -> return launchApp(ctx, action, holdSeconds)
+            ActionType.WAIT -> delay(action.waitSeconds.coerceAtLeast(0) * 1000L)
+            ActionType.SET_VOLUME -> {
+                val audio = ctx.getSystemService(AudioManager::class.java)
+                val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, max * action.volumePercent.coerceIn(0, 100) / 100, 0)
+            }
+            ActionType.TOGGLE_WIFI -> return toggleWifi(ctx, action.turnOn)
+            ActionType.TOGGLE_BLUETOOTH -> return toggleBluetooth(ctx, action.turnOn)
+            ActionType.NOTIFY -> {
+                val notifications = ctx.getSystemService(NotificationManager::class.java)
+                if (!notifications.areNotificationsEnabled() ||
+                    notifications.getNotificationChannel("autopilot_task")?.importance == NotificationManager.IMPORTANCE_NONE
+                )
+                    return ActionResult(StepStatus.RESTRICTED, "系统已关闭应用通知")
+                notify(ctx, action.message)
+            }
+            ActionType.BEEP_VIBRATE -> {
+                @Suppress("DEPRECATION")
+                val vibrator = ctx.getSystemService(Vibrator::class.java)
+                vibrator.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
+                ctx.getSystemService(AudioManager::class.java).playSoundEffect(AudioManager.FX_KEY_CLICK)
+            }
+        }
+        return ActionResult()
     }
 
     @Suppress("DEPRECATION")
-    private fun toggleWifi(ctx: Context, on: Boolean) {
+    private suspend fun wakeScreen(ctx: Context, holdSeconds: Int): ActionResult {
+        val power = ctx.getSystemService(PowerManager::class.java)
+        val keyguard = ctx.getSystemService(android.app.KeyguardManager::class.java)
+        val lock = if (!power.isInteractive) power.newWakeLock(
+            PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                PowerManager.ON_AFTER_RELEASE, "autopilot:screen"
+        ) else null
         try {
-            val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            @Suppress("DEPRECATION")
-            wm.isWifiEnabled = on   // Android 10+ 通常被系统拒绝，会静默失败
-            Log.i(TAG, "toggleWifi: $on (may be restricted on Android 10+)")
-        } catch (e: Exception) { Log.e(TAG, "toggleWifi failed: ${e.message}") }
-    }
-
-    private fun toggleBluetooth(ctx: Context, on: Boolean) {
-        try {
-            val bm = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-            val adapter: BluetoothAdapter? = bm?.adapter
-            if (adapter == null) { Log.w(TAG, "toggleBluetooth: no adapter"); return }
-            @Suppress("DEPRECATION")
-            if (on) adapter.enable() else adapter.disable() // Android 13+ 受限
-            Log.i(TAG, "toggleBluetooth: $on")
-        } catch (e: Exception) { Log.e(TAG, "toggleBluetooth failed: ${e.message}") }
-    }
-
-    private fun notifyExtra(ctx: Context, title: String, msg: String, sound: Boolean) {
-        try {
-            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val ch = "autopilot_run"
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(ch) == null) {
-                val chan = NotificationChannel(ch, "任务执行", if (sound) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_LOW)
-                if (!sound) chan.setSound(null, null)
-                nm.createNotificationChannel(chan)
+            if (lock != null) {
+                try {
+                    lock.acquire(holdSeconds.coerceIn(1, 60) * 1000L)
+                } catch (e: SecurityException) {
+                    AppLogger(ctx).warn(TAG, "Screen wake lock denied: ${e.message}")
+                }
             }
-            val n = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) android.app.Notification.Builder(ctx, ch)
-                    else @Suppress("DEPRECATION") android.app.Notification.Builder(ctx)
-            n.setContentTitle(title).setContentText(msg).setSmallIcon(android.R.drawable.ic_dialog_info).setAutoCancel(true)
-            nm.notify(("run_" + System.currentTimeMillis()).hashCode(), n.build())
-        } catch (e: Exception) { Log.e(TAG, "notifyExtra failed: ${e.message}") }
+            if (keyguard.isDeviceLocked) return WakeTrampolineActivity.lockedResult
+            if (power.isInteractive && !keyguard.isKeyguardLocked) return ActionResult(detail = "屏幕已点亮")
+            val outcome = WakeTrampolineActivity.run(ctx, holdSeconds)
+            return if (power.isInteractive && !keyguard.isKeyguardLocked)
+                ActionResult(detail = "屏幕已点亮") else outcome
+        } finally {
+            if (lock?.isHeld == true) lock.release()
+        }
     }
 
-    private fun notify(ctx: Context, msg: String) {
-        try {
-            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val ch = "autopilot_task"
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(ch) == null) {
-                nm.createNotificationChannel(NotificationChannel(ch, "任务通知", NotificationManager.IMPORTANCE_DEFAULT))
-            }
-            val n = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                android.app.Notification.Builder(ctx, ch)
-            else @Suppress("DEPRECATION") android.app.Notification.Builder(ctx)
-            n.setContentTitle("AutoPilot").setContentText(msg)
-                .setSmallIcon(android.R.drawable.ic_dialog_info).setAutoCancel(true)
-            nm.notify(System.currentTimeMillis().toInt(), n.build())
-            Log.i(TAG, "notify: $msg")
-        } catch (e: Exception) { Log.e(TAG, "notify failed: ${e.message}") }
+    private suspend fun launchApp(ctx: Context, action: Action, holdSeconds: Int): ActionResult {
+        if (action.packageName.isBlank()) return ActionResult(StepStatus.FAILED, "未配置目标 App")
+        val keyguard = ctx.getSystemService(android.app.KeyguardManager::class.java)
+        if (keyguard.isDeviceLocked) return WakeTrampolineActivity.lockedResult
+        val explicit = action.activityName.takeIf { it.isNotBlank() }?.let {
+            val className = if (it.startsWith(".")) action.packageName + it else it
+            Intent(Intent.ACTION_MAIN).setClassName(action.packageName, className)
+        }
+        val target = explicit?.takeIf { it.resolveActivity(ctx.packageManager) != null }
+            ?: ctx.packageManager.getLaunchIntentForPackage(action.packageName)
+            ?: return ActionResult(StepStatus.FAILED, "找不到 ${action.packageName} 的启动组件")
+        return WakeTrampolineActivity.run(ctx, holdSeconds, target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    private fun beepAndVibrate(ctx: Context) {
-        try {
-            val v = ctx.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                v.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
-            } else @Suppress("DEPRECATION") v.vibrate(500)
-            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            am.playSoundEffect(AudioManager.FX_KEY_CLICK)
-            Log.i(TAG, "beepAndVibrate done")
-        } catch (e: Exception) { Log.e(TAG, "beepAndVibrate failed: ${e.message}") }
+    @Suppress("DEPRECATION")
+    private fun toggleWifi(ctx: Context, on: Boolean): ActionResult {
+        val wifi = ctx.applicationContext.getSystemService(WifiManager::class.java)
+        if (wifi.isWifiEnabled == on) return ActionResult(detail = "WiFi 已处于目标状态")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            return ActionResult(StepStatus.RESTRICTED, "Android 10+ 限制应用切换 WiFi")
+        return if (wifi.setWifiEnabled(on)) ActionResult(detail = "系统已接受 WiFi 切换请求")
+            else ActionResult(StepStatus.RESTRICTED, "系统拒绝 WiFi 切换请求")
+    }
+
+    @Suppress("DEPRECATION")
+    private fun toggleBluetooth(ctx: Context, on: Boolean): ActionResult {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
+            return ActionResult(StepStatus.RESTRICTED, "缺少蓝牙连接权限（BLUETOOTH_CONNECT）")
+        val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter
+            ?: return ActionResult(StepStatus.FAILED, "此设备没有蓝牙适配器")
+        if (adapter.isEnabled == on) return ActionResult(detail = "蓝牙已处于目标状态")
+        val accepted = if (on) adapter.enable() else adapter.disable()
+        return if (accepted) ActionResult(detail = "系统已接受蓝牙切换请求")
+            else ActionResult(StepStatus.RESTRICTED, "系统拒绝蓝牙切换请求，Android 13+ 限制应用切换蓝牙")
+    }
+
+    private fun notify(ctx: Context, message: String, runNotification: Boolean = false, sound: Boolean = true) {
+        val notifications = ctx.getSystemService(NotificationManager::class.java)
+        val channelId = if (runNotification) "autopilot_run" else "autopilot_task"
+        if (notifications.getNotificationChannel(channelId) == null) {
+            val channel = NotificationChannel(channelId, if (runNotification) "任务执行" else "任务通知",
+                if (sound) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_LOW)
+            if (!sound) channel.setSound(null, null)
+            notifications.createNotificationChannel(channel)
+        }
+        notifications.notify(System.currentTimeMillis().toInt(), Notification.Builder(ctx, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("AutoPilot").setContentText(message).setAutoCancel(true).build())
     }
 }

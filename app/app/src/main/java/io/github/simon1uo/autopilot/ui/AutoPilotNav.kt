@@ -1,57 +1,124 @@
 package io.github.simon1uo.autopilot.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.simon1uo.autopilot.data.SettingsStore
 import io.github.simon1uo.autopilot.model.Task
+import io.github.simon1uo.autopilot.ui.theme.LocalAutoColors
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
-private enum class Screen { LIST, EDIT, SETTINGS, PRIVACY, LICENSES, HISTORY }
+private enum class Screen { TASKS, HISTORY, SETTINGS, EDIT, PRIVACY, LICENSES }
 
 @Composable
 fun AutoPilotNav(vm: TaskViewModel = viewModel()) {
-    val ctx = LocalContext.current
-    var screen by remember { mutableStateOf(Screen.LIST) }
-    var editing by remember { mutableStateOf<Task?>(null) }
-    var creating by remember { mutableStateOf(false) }
+    val colors = LocalAutoColors.current
+    var screen by rememberSaveable { mutableStateOf(Screen.TASKS) }
+    var editSession by rememberSaveable { mutableIntStateOf(0) }
+    var editingJson by rememberSaveable { mutableStateOf<String?>(null) }
+    val editing = remember(editingJson) { editingJson?.let { Json.decodeFromString<Task>(it) } }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var taskFilter by rememberSaveable { mutableStateOf<Long?>(null) }
+    var filterRequest by rememberSaveable { mutableIntStateOf(0) }
+    val stateHolder = rememberSaveableStateHolder()
+    val snackbar = remember { SnackbarHostState() }
 
-    // 统一处理系统返回键：非主页面稳定回到上一级，不跳出到别的 App
-    BackHandler(enabled = screen != Screen.LIST) {
-        when (screen) {
-            Screen.EDIT -> { creating = false; editing = null; screen = Screen.LIST }
-            Screen.PRIVACY, Screen.LICENSES -> screen = Screen.SETTINGS
-            Screen.SETTINGS -> { screen = Screen.LIST; vm.reload() }
-            Screen.HISTORY -> screen = Screen.LIST
-            Screen.LIST -> {}
+    LifecycleResumeEffect(vm) {
+        vm.reloadAll()
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(vm) {
+        vm.messages.collect { message ->
+            val result = snackbar.showSnackbar(
+                message.text,
+                actionLabel = if (message.undo.isNotEmpty()) "撤销" else null,
+                withDismissAction = message.undo.isNotEmpty(),
+                duration = if (message.undo.isNotEmpty()) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) vm.restoreTasks(message.undo)
         }
     }
 
-    when (screen) {
-        Screen.EDIT -> {
-            val initial = remember(editing, creating) {
-                editing ?: Task(enabled = SettingsStore(ctx).newTaskEnabledByDefault)
-            }
-            TaskEditScreen(
-                initial = initial,
-                onSave = { t -> vm.save(t); creating = false; editing = null; screen = Screen.LIST },
-                onCancel = { creating = false; editing = null; screen = Screen.LIST },
-            )
+    BackHandler(enabled = screen != Screen.TASKS && screen != Screen.EDIT) {
+        screen = when (screen) {
+            Screen.PRIVACY, Screen.LICENSES -> Screen.SETTINGS
+            else -> Screen.TASKS
         }
-        Screen.SETTINGS -> SettingsScreen(
-            onBack = { screen = Screen.LIST; vm.reload() },
-            onShowPrivacy = { screen = Screen.PRIVACY },
-            onShowLicenses = { screen = Screen.LICENSES },
-        )
-        Screen.PRIVACY -> TextDocScreen("隐私政策 Privacy", PRIVACY_TEXT) { screen = Screen.SETTINGS }
-        Screen.LICENSES -> TextDocScreen("开源许可 Licenses", LICENSES_TEXT) { screen = Screen.SETTINGS }
-        Screen.HISTORY -> HistoryScreen { screen = Screen.LIST }
-        Screen.LIST -> TaskListScreen(
-            vm = vm,
-            onNew = { creating = true; editing = null; screen = Screen.EDIT },
-            onEdit = { t -> editing = t; creating = false; screen = Screen.EDIT },
-            onOpenSettings = { screen = Screen.SETTINGS },
-            onOpenHistory = { screen = Screen.HISTORY },
-        )
+    }
+
+    val tabs = listOf(
+        Triple(Screen.TASKS, "任务", Icons.Outlined.Checklist),
+        Triple(Screen.HISTORY, "日志", Icons.Outlined.History),
+        Triple(Screen.SETTINGS, "设置", Icons.Outlined.Settings),
+    )
+    Scaffold(
+        containerColor = colors.bg,
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (tabs.any { it.first == screen }) {
+                NavigationBar(containerColor = colors.card) {
+                    tabs.forEach { (tab, label, icon) ->
+                        NavigationBarItem(
+                            selected = screen == tab,
+                            onClick = { screen = tab },
+                            icon = { Icon(icon, contentDescription = null) },
+                            label = { Text(label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = colors.accent, selectedIconColor = colors.onAccent,
+                                selectedTextColor = colors.textPrimary, unselectedIconColor = colors.textSecondary,
+                                unselectedTextColor = colors.textSecondary,
+                            ),
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Crossfade(screen, Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            animationSpec = tween(180), label = "AutoPilot navigation") { page ->
+            val stateKey = if (page == Screen.EDIT) "EDIT-$editSession" else page.name
+            stateHolder.SaveableStateProvider(stateKey) {
+                when (page) {
+                    Screen.TASKS -> TaskListScreen(
+                        vm, onNew = { editSession++; editingJson = Json.encodeToString(it); creating = true; screen = Screen.EDIT },
+                        onEdit = { editSession++; editingJson = Json.encodeToString(it); creating = false; screen = Screen.EDIT },
+                        onOpenSettings = { screen = Screen.SETTINGS },
+                        onOpenHistory = { taskFilter = it; filterRequest++; screen = Screen.HISTORY },
+                    )
+                    Screen.EDIT -> editing?.let { initial ->
+                        val closeEditor = {
+                            stateHolder.removeState(stateKey)
+                            screen = Screen.TASKS
+                        }
+                        TaskEditScreen(
+                            initial, isNew = creating, active = screen == Screen.EDIT,
+                            onSave = { task, finished -> vm.save(task, creating, closeEditor, finished) },
+                            onCancel = closeEditor,
+                        )
+                    }
+                    Screen.HISTORY -> HistoryScreen(vm, taskFilter, filterRequest) { taskFilter = null }
+                    Screen.SETTINGS -> SettingsScreen(vm,
+                        onShowPrivacy = { screen = Screen.PRIVACY },
+                        onShowLicenses = { screen = Screen.LICENSES },
+                    )
+                    Screen.PRIVACY -> TextDocScreen("隐私政策", PRIVACY_TEXT) { screen = Screen.SETTINGS }
+                    Screen.LICENSES -> TextDocScreen("开源许可", LICENSES_TEXT) { screen = Screen.SETTINGS }
+                }
+            }
+        }
     }
 }

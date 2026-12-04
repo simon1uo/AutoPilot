@@ -2,6 +2,7 @@ package io.github.simon1uo.autopilot.engine
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -20,7 +21,7 @@ object Permissions {
         EXACT_ALARM("exact_alarm", "精确闹钟", "保证定时任务准时触发，不被系统延迟"),
         POST_NOTIF("notif", "通知权限", "任务执行提醒、HTTP 服务常驻通知"),
         BATTERY_OPT("battery", "电池优化白名单", "避免后台任务被系统清理/休眠"),
-        OVERLAY("overlay", "悬浮窗权限", "部分自动化动作需要（可选）"),
+        OVERLAY("overlay", "悬浮窗权限", "Android 10+ 从后台唤醒并打开 App 时，悬浮窗权限可帮助系统放行启动请求"),
     }
 
     /** 该权限在当前系统版本是否「需要」且「可检查」 */
@@ -40,6 +41,20 @@ object Permissions {
         else true
         Perm.BATTERY_OPT -> (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(ctx.packageName)
         Perm.OVERLAY -> Settings.canDrawOverlays(ctx)
+    }
+
+    fun readUnattendedReadiness(ctx: Context): UnattendedReadiness {
+        val power = ctx.getSystemService(PowerManager::class.java)
+        val keyguard = ctx.getSystemService(KeyguardManager::class.java)
+        return UnattendedReadiness(
+            canScheduleExact = isGranted(ctx, Perm.EXACT_ALARM),
+            canPostNotifications = isGranted(ctx, Perm.POST_NOTIF),
+            ignoringBatteryOpt = isGranted(ctx, Perm.BATTERY_OPT),
+            canDrawOverlays = isGranted(ctx, Perm.OVERLAY),
+            isKeyguardLocked = keyguard.isKeyguardLocked,
+            isDeviceLocked = keyguard.isDeviceLocked,
+            isDozeMode = power.isDeviceIdleMode,
+        )
     }
 
     /** 跳转系统授权入口。返回是否成功发起 Intent（通知权限建议在 Activity 里走运行时请求）。 */
@@ -65,3 +80,13 @@ object Permissions {
         }
     }
 }
+
+data class UnattendedReadiness(
+    val canScheduleExact: Boolean,
+    val canPostNotifications: Boolean,
+    val ignoringBatteryOpt: Boolean,
+    val canDrawOverlays: Boolean,
+    val isKeyguardLocked: Boolean,
+    val isDeviceLocked: Boolean,
+    val isDozeMode: Boolean,
+)

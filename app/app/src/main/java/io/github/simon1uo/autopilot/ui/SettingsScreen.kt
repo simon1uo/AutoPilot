@@ -2,6 +2,9 @@ package io.github.simon1uo.autopilot.ui
 
 import android.content.Context
 import android.content.Intent
+import android.content.ClipboardManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,10 +13,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,38 +34,101 @@ import io.github.simon1uo.autopilot.data.SettingsStore
 import io.github.simon1uo.autopilot.data.TaskRepository
 import io.github.simon1uo.autopilot.engine.Permissions
 import io.github.simon1uo.autopilot.engine.UpdateChecker
-import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import io.github.simon1uo.autopilot.engine.CoreActions
+import io.github.simon1uo.autopilot.model.Action
+import io.github.simon1uo.autopilot.model.Task
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import io.github.simon1uo.autopilot.ui.theme.*
 import io.github.simon1uo.autopilot.ui.theme.ThemeState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onShowPrivacy: () -> Unit, onShowLicenses: () -> Unit) {
+fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { SettingsStore(ctx) }
     val c = LocalAutoColors.current
-    var refresh by remember { mutableStateOf(0) }
+    var refresh by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    var readiness by remember { mutableStateOf(Permissions.readUnattendedReadiness(ctx)) }
+    var httpAutoStart by remember { mutableStateOf(store.httpAutoStart) }
+    var portText by rememberSaveable { mutableStateOf(store.httpPort.toString()) }
+    var ip by remember { mutableStateOf<String?>(null) }
+    val http by HttpServerService.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(ctx) {
+        readiness = Permissions.readUnattendedReadiness(ctx)
+        refresh++
+        val job = scope.launch { ip = withContext(Dispatchers.IO) { localIp() } }
+        onPauseOrDispose { job.cancel() }
+    }
+
+    var pendingImport by remember { mutableStateOf<List<Task>?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    var importSource by remember { mutableStateOf(false) }
+    var clearTasks by remember { mutableStateOf(false) }
+    var testingNotification by remember { mutableStateOf(false) }
+    fun readImport(read: suspend () -> String) {
+        scope.launch {
+            try {
+                pendingImport = withContext(Dispatchers.IO) { TaskRepository(ctx).decodeTasks(read()) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                vm.message("导入失败：${e.localizedMessage ?: "无法读取任务 JSON"}")
+            }
+        }
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) readImport {
+            ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                ?: error("无法读取所选文件")
+        }
+    }
     var checking by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<UpdateChecker.Result?>(null) }
     var updating by remember { mutableStateOf(false) }
     var updateProgress by remember { mutableStateOf(0) }
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+        Column(Modifier.fillMaxSize().imePadding()) {
             // top bar
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "返回", tint = c.textPrimary) }
-                Text("设置", color = c.textPrimary, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("设置", color = c.textPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
             }
             Hairline()
 
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                 // ============= 权限中心 =============
-                SettingsSection("权限中心") {
-                    Permissions.Perm.entries.forEach { perm ->
-                        PermissionRow(ctx, perm, refreshKey = refresh)
+                SettingsSection("关键建议权限") {
+                    listOf(Permissions.Perm.EXACT_ALARM, Permissions.Perm.BATTERY_OPT, Permissions.Perm.OVERLAY)
+                        .forEach { PermissionRow(ctx, it, refreshKey = refresh) }
+                    InfoRow("强锁屏", if (readiness.isDeviceLocked) "已检测到强锁屏" else "当前未处于强锁屏")
+                    Text("强锁屏会阻挡后台打开外部 App。MIUI / HyperOS、ColorOS、One UI 可在系统应用设置中检查自启动、后台弹窗和省电限制。",
+                        Modifier.padding(16.dp), color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(16.dp))
+                SettingsSection("辅助权限") {
+                    PermissionRow(ctx, Permissions.Perm.POST_NOTIF, refreshKey = refresh)
+                    ActionRow(Icons.Outlined.Notifications, "测试本地通知",
+                        if (testingNotification) "正在发送…" else "发送一条测试通知") {
+                        if (!testingNotification) {
+                            testingNotification = true
+                            scope.launch {
+                                try {
+                                    val result = CoreActions.runSingleAction(ctx, Action.notify("AutoPilot 本地通知测试"))
+                                    vm.message("本地通知${result.status.displayName()}" +
+                                        if (result.detail.isNotBlank()) "：${result.detail}" else "")
+                                } finally { testingNotification = false }
+                            }
+                        }
+                    }
+                    ActionRow(Icons.Outlined.Description, "生成诊断包", "生成设备状态及滚动日志，打开系统分享") {
+                        scope.launch { exportDiagnostics(ctx, vm, share = true) }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -75,10 +143,24 @@ fun SettingsScreen(onBack: () -> Unit, onShowPrivacy: () -> Unit, onShowLicenses
 
                 // ============= HTTP 服务 =============
                 SettingsSection("HTTP 控制服务") {
-                    ToggleRow("随应用启动", "应用在前台时自动启动 HTTP 服务", store.httpAutoStart) { store.httpAutoStart = it }
-                    HttpPortRow(store)
-                    val ip = remember { localIp(ctx) }
-                    InfoRow("本机地址", if (ip != null) "http://$ip:${store.httpPort}" else "未连接网络")
+                    ToggleRow("随应用启动", "开启后立即启动服务，关闭后停止", httpAutoStart) {
+                        httpAutoStart = it
+                        store.httpAutoStart = it
+                        if (it) HttpServerService.start(ctx) else HttpServerService.stop(ctx)
+                    }
+                    HttpPortRow(portText, { portText = it }, http.port != null || httpAutoStart) { port ->
+                        store.httpPort = port
+                        portText = port.toString()
+                        if (http.port != null || httpAutoStart) HttpServerService.start(ctx)
+                        else vm.message("端口已保存")
+                    }
+                    val activePort = http.port
+                    InfoRow("服务状态", if (activePort == null) "已停止" else "监听端口 $activePort")
+                    if (activePort != null) InfoRow("本机地址", ip?.let { "http://$it:$activePort" } ?: "无可用 IPv4 地址")
+                    if (httpAutoStart) http.error?.let {
+                        Text(it, Modifier.padding(16.dp), color = c.danger, style = MaterialTheme.typography.bodySmall)
+                    }
+
                 }
                 Spacer(Modifier.height(16.dp))
 
@@ -91,15 +173,23 @@ fun SettingsScreen(onBack: () -> Unit, onShowPrivacy: () -> Unit, onShowLicenses
 
                 // ============= 数据管理 =============
                 SettingsSection("数据管理") {
-                    ActionRow(Icons.Outlined.FileUpload, "导出任务", "将所有任务导出为 JSON") {
-                        DataManager.exportTasks(ctx)
+                    ActionRow(Icons.Outlined.FileUpload, "导出任务", "将任务 JSON 复制到剪贴板") {
+                        scope.launch {
+                            try {
+                                val tasks = withContext(Dispatchers.IO) { TaskRepository(ctx).load() }
+                                copyText(ctx, "AutoPilot 任务", taskExportJson.encodeToString(tasks))
+                                vm.message("已复制任务 JSON")
+                            } catch (e: Exception) {
+                                if (e is CancellationException) throw e
+                                vm.message("导出任务失败")
+                            }
+                        }
                     }
-                    ActionRow(Icons.Outlined.FileDownload, "导入任务", "从剪贴板/文件导入 JSON") {
-                        DataManager.importTasks(ctx); refresh++
+                    ActionRow(Icons.Outlined.FileDownload, "导入任务", "从文件或剪贴板读取 JSON") {
+                        if (!importing) importSource = true
                     }
-                    ActionRow(Icons.Outlined.DeleteSweep, "清空所有任务", "不可恢复，请谨慎", danger = true) {
-                        TaskRepository(ctx).save(emptyList())
-                        refresh++
+                    ActionRow(Icons.Outlined.DeleteSweep, "清空所有任务", "取消已安排的闹钟并移除任务", danger = true) {
+                        clearTasks = true
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -163,14 +253,62 @@ fun SettingsScreen(onBack: () -> Unit, onShowPrivacy: () -> Unit, onShowLicenses
             }
         }
     }
+    if (importSource) AlertDialog(
+        onDismissRequest = { importSource = false },
+        title = { Text("选择任务 JSON 来源") },
+        confirmButton = {
+            TextButton(onClick = { importSource = false; filePicker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) {
+                Text("选择文件")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                importSource = false
+                val clip = ctx.getSystemService(ClipboardManager::class.java)
+                val text = clip.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()
+                if (text.isNullOrBlank()) vm.message("剪贴板没有任务 JSON")
+                else readImport { text }
+            }) { Text("从剪贴板读取") }
+        },
+    )
+    pendingImport?.let { tasks ->
+        AlertDialog(
+            onDismissRequest = { if (!importing) pendingImport = null },
+            title = { Text("导入 ${tasks.size} 个任务") },
+            text = { Text("追加会为导入任务生成新 ID。覆盖会移除现有任务并取消原有闹钟。") },
+            confirmButton = {
+                TextButton(enabled = !importing, onClick = {
+                    importing = true
+                    vm.importTasks(tasks, append = true) { importing = false; pendingImport = null }
+                }) { Text("追加合并") }
+            },
+            dismissButton = {
+                TextButton(enabled = !importing, onClick = {
+                    importing = true
+                    vm.importTasks(tasks, append = false) { importing = false; pendingImport = null }
+                }) { Text("覆盖全部", color = c.danger) }
+            },
+        )
+    }
+    if (clearTasks) AlertDialog(
+        onDismissRequest = { clearTasks = false },
+        title = { Text("清空所有任务？") },
+        text = { Text("所有任务及其系统闹钟都会移除，历史记录仍保留。") },
+        confirmButton = { TextButton(onClick = { clearTasks = false; vm.clearTasks() }) { Text("清空任务", color = c.danger) } },
+        dismissButton = { TextButton(onClick = { clearTasks = false }) { Text("取消") } },
+    )
 }
 
-private fun localIp(ctx: Context): String? = try {
-    val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
-    @Suppress("DEPRECATION")
-    val ipInt = wm.connectionInfo.ipAddress
-    if (ipInt == 0) null else String.format("%d.%d.%d.%d", ipInt and 0xff, ipInt shr 8 and 0xff, ipInt shr 16 and 0xff, ipInt shr 24 and 0xff)
-} catch (e: Exception) { null }
+private val taskExportJson = Json { prettyPrint = true; encodeDefaults = true }
+
+private fun localIp(): String? = runCatching {
+    NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().asSequence()
+        .filter { it.isUp && !it.isLoopback }
+        .flatMap { it.inetAddresses.toList().asSequence() }
+        .filterIsInstance<Inet4Address>()
+        .firstOrNull { !it.isLoopbackAddress && !it.isLinkLocalAddress }
+        ?.hostAddress
+}.getOrNull()
 
 @Composable
 fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
@@ -253,59 +391,20 @@ fun ActionRow(icon: ImageVector, title: String, desc: String, danger: Boolean = 
 }
 
 @Composable
-fun HttpPortRow(store: SettingsStore) {
-    val c = LocalAutoColors.current
-    var portText by remember { mutableStateOf(store.httpPort.toString()) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("端口", color = c.textPrimary, fontWeight = FontWeight.Medium)
-            Text("HTTP 服务监听端口 (1024-65535)", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
-        }
+private fun HttpPortRow(text: String, onChange: (String) -> Unit, willRestart: Boolean, onApply: (Int) -> Unit) {
+    val port = text.toIntOrNull()?.takeIf { it in 1024..65535 }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         OutlinedTextField(
-            value = portText,
-            onValueChange = { t -> portText = t.filter { c -> c.isDigit() }; t.toIntOrNull()?.let { if (it in 1024..65535) store.httpPort = it } },
-            modifier = Modifier.width(110.dp),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = c.cardHigh, unfocusedContainerColor = c.cardHigh,
-                focusedBorderColor = c.accent, unfocusedBorderColor = c.hairline,
-                focusedTextColor = c.textPrimary, unfocusedTextColor = c.textPrimary, cursorColor = c.accent,
-            ),
+            value = text, onValueChange = { onChange(it.filter(Char::isDigit).take(5)) },
+            modifier = Modifier.fillMaxWidth(), label = { Text("监听端口") },
+            isError = port == null, supportingText = { Text("可用范围 1024–65535") },
+            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
+        TextButton(onClick = { port?.let(onApply) }, enabled = port != null) {
+            Text(if (willRestart) "立即应用端口" else "保存端口")
+        }
     }
     Hairline()
-}
-
-/** 导出/导入/清空工具 */
-object DataManager {
-    fun exportTasks(ctx: Context) {
-        try {
-            val repo = TaskRepository(ctx)
-            val json = kotlinx.serialization.json.Json { prettyPrint = true; encodeDefaults = true }
-                .encodeToString(kotlinx.serialization.builtins.ListSerializer(io.github.simon1uo.autopilot.model.Task.serializer()), repo.load())
-            val clip = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            clip.setPrimaryClip(android.content.ClipData.newPlainText("AutoPilot tasks", json))
-            android.widget.Toast.makeText(ctx, "已复制任务 JSON 到剪贴板", android.widget.Toast.LENGTH_LONG).show()
-        } catch (e: Exception) {
-            android.widget.Toast.makeText(ctx, "导出失败：${e.message}", android.widget.Toast.LENGTH_LONG).show()
-        }
-    }
-
-    fun importTasks(ctx: Context) {
-        try {
-            val clip = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            val text = clip.primaryClip?.getItemAt(0)?.text?.toString() ?: run {
-                android.widget.Toast.makeText(ctx, "剪贴板为空", android.widget.Toast.LENGTH_SHORT).show(); return
-            }
-            val list = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; coerceInputValues = true }
-                .decodeFromString(kotlinx.serialization.builtins.ListSerializer(io.github.simon1uo.autopilot.model.Task.serializer()), text)
-            TaskRepository(ctx).save(list)
-            android.widget.Toast.makeText(ctx, "已导入 ${list.size} 个任务", android.widget.Toast.LENGTH_LONG).show()
-        } catch (e: Exception) {
-            android.widget.Toast.makeText(ctx, "导入失败：${e.message}", android.widget.Toast.LENGTH_LONG).show()
-        }
-    }
 }
 
 /** 主题模式四档分段控件，点完立即全局生效 */

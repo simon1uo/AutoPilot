@@ -5,17 +5,19 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
-import android.util.Log
 import fi.iki.elonen.NanoHTTPD
 import io.github.simon1uo.autopilot.data.TaskRepository
-import io.github.simon1uo.autopilot.engine.CoreActions
+import io.github.simon1uo.autopilot.data.SettingsStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import io.github.simon1uo.autopilot.engine.TaskRunnerService
+import io.github.simon1uo.autopilot.data.AppLogger
+import io.github.simon1uo.autopilot.data.HistoryRepository
 import io.github.simon1uo.autopilot.engine.Scheduler
 import io.github.simon1uo.autopilot.model.Task
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.json.JSONObject
-import java.io.IOException
-import kotlin.concurrent.thread
 
 /**
  * 内嵌 HTTP 控制服务（NanoHTTPD）。默认 0.0.0.0:8080。
@@ -24,17 +26,28 @@ import kotlin.concurrent.thread
  * DELETE /api/tasks/{id}     -> 删除
  * POST /api/tasks/{id}/trigger -> 立即触发
  * POST /api/tasks/{id}/toggle  -> 启停
+ * GET  /api/history?limit=50
+ * GET  /api/logs?lines=200
  * GET  /api/health
  */
 class HttpServerService : Service() {
+    data class State(val port: Int? = null, val error: String? = null)
+
     companion object {
         const val TAG = "AutoPilot/HTTP"
         const val PORT = 8080
         const val EXTRA_STOP = "stop"
+        private val _state = MutableStateFlow(State())
+        val state = _state.asStateFlow()
         fun start(ctx: Context) {
             val i = Intent(ctx, HttpServerService::class.java).putExtra(EXTRA_STOP, false)
             // 需在 App 前台时调用（Android 12+ 后台启动 FGS 会被系统拒绝）。
-            try { ctx.startService(i) } catch (e: Exception) { Log.e(TAG, "start failed: ${e.message}") }
+            try {
+                checkNotNull(ctx.startForegroundService(i))
+            } catch (e: Exception) {
+                AppLogger(ctx).error(TAG, "Start failed: ${e.message}")
+                _state.value = State(port = _state.value.port, error = "无法启动前台服务")
+            }
         }
         fun stop(ctx: Context) { ctx.stopService(Intent(ctx, HttpServerService::class.java)) }
         private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
@@ -45,14 +58,24 @@ class HttpServerService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onCreate() {
-        super.onCreate()
-        startForegroundCompat()
-        val port = io.github.simon1uo.autopilot.data.SettingsStore(this).httpPort
+    private fun bind(port: Int) {
         activePort = port
-        server = try { Server(this, port) } catch (e: Exception) { Server(this, PORT) }
-        runCatching { server!!.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false) }
-        Log.i(TAG, "HTTP server started on port $activePort")
+        val logger = AppLogger(this)
+        try {
+            startForegroundCompat()
+            if (server != null && _state.value.port == port) return
+            server?.stop()
+            server = Server(applicationContext, port)
+            checkNotNull(server).start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
+            _state.value = State(port = port)
+            logger.info(TAG, "HTTP server started on port $port")
+        } catch (e: Exception) {
+            logger.error(TAG, "HTTP server failed on port $port: ${e.message}")
+            server?.stop()
+            server = null
+            _state.value = State(error = "无法监听端口 $port：${e.localizedMessage ?: "启动失败"}")
+            stopSelf()
+        }
     }
 
     private fun startForegroundCompat() {
@@ -64,7 +87,7 @@ class HttpServerService : Service() {
             }
             val n = Notification.Builder(this, channelId)
                 .setContentTitle("AutoPilot HTTP 服务运行中")
-                .setContentText("端口 $PORT")
+                .setContentText("端口 $activePort")
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .build()
             startForeground(1001, n)
@@ -73,10 +96,23 @@ class HttpServerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.getBooleanExtra(EXTRA_STOP, false) == true) { stopSelf(); return START_NOT_STICKY }
-        return START_STICKY
+        bind(SettingsStore(this).httpPort)
+        return if (server == null) START_NOT_STICKY else START_STICKY
     }
 
-    override fun onDestroy() { server?.stop(); server = null; super.onDestroy() }
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        _state.value = State(error = "HTTP 服务运行时间已达到系统上限")
+        AppLogger(this).warn(TAG, "HTTP foreground service time budget exhausted")
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        server?.stop()
+        server = null
+        _state.value = _state.value.copy(port = null)
+        AppLogger(this).info(TAG, "HTTP service stopped")
+        super.onDestroy()
+    }
 
     class Server(private val ctx: Context, port: Int) : NanoHTTPD(port) {
         private val repo get() = TaskRepository(ctx)
@@ -84,45 +120,56 @@ class HttpServerService : Service() {
         override fun serve(session: IHTTPSession): Response {
             val uri = session.uri.trimEnd('/')
             val method = session.method
+            val logger = AppLogger(ctx)
+            logger.info(TAG, "$method $uri")
             return try {
                 when {
                     uri == "/api/health" -> json(200, """{"ok":true,"app":"AutoPilot"}""")
+                    uri == "/api/history" && method == Method.GET -> {
+                        val limit = session.parameters["limit"]?.firstOrNull()?.toIntOrNull() ?: 50
+                        json(200, json.encodeToString(HistoryRepository(ctx).load().take(limit.coerceIn(0, 200))))
+                    }
+                    uri == "/api/logs" && method == Method.GET -> {
+                        val lines = session.parameters["lines"]?.firstOrNull()?.toIntOrNull() ?: 200
+                        json(200, json.encodeToString(logger.recentLines(lines)))
+                    }
                     uri == "/api/tasks" && method == Method.GET -> {
                         json(200, json.encodeToString(kotlinx.serialization.builtins.ListSerializer(Task.serializer()), repo.load()))
                     }
                     uri == "/api/tasks" && method == Method.POST -> {
                         val body = readBody(session)
                         val t = json.decodeFromString<Task>(body)
-                        val list = repo.load(); list.add(t); repo.save(list)
+                        repo.update { it.add(t) }
                         if (t.enabled) Scheduler.schedule(ctx, t)
                         json(201, json.encodeToString<Task>(t))
                     }
                     uri.matches(Regex("/api/tasks/\\d+/trigger")) && method == Method.POST -> {
                         val id = uri.split("/")[3].toLong()
                         val t = repo.load().firstOrNull { it.id == id }
-                        if (t != null) { thread { kotlinx.coroutines.runBlocking { CoreActions.runTask(ctx.applicationContext, t) } }; json(200, """{"status":"triggered"}""") }
+                        if (t != null) { TaskRunnerService.enqueue(ctx, id, "HTTP_API"); json(200, """{"status":"triggered"}""") }
                         else json(404, """{"error":"not found"}""")
                     }
                     uri.matches(Regex("/api/tasks/\\d+/toggle")) && method == Method.POST -> {
                         val id = uri.split("/")[3].toLong()
-                        val list = repo.load(); val idx = list.indexOfFirst { it.id == id }
-                        if (idx >= 0) {
-                            list[idx] = list[idx].copy(enabled = !list[idx].enabled)
-                            repo.save(list)
-                            if (list[idx].enabled) Scheduler.schedule(ctx, list[idx]) else Scheduler.cancel(ctx, list[idx])
-                            json(200, json.encodeToString<Task>(list[idx]))
+                        val updated = repo.update { list ->
+                            val index = list.indexOfFirst { it.id == id }
+                            list.getOrNull(index)?.copy(enabled = !list[index].enabled)?.also { list[index] = it }
+                        }
+                        if (updated != null) {
+                            Scheduler.schedule(ctx, updated)
+                            json(200, json.encodeToString(updated))
                         } else json(404, """{"error":"not found"}""")
                     }
                     uri.matches(Regex("/api/tasks/\\d+")) && method == Method.DELETE -> {
                         val id = uri.split("/").last().toLong()
-                        val list = repo.load()
-                        list.firstOrNull { it.id == id }?.let { Scheduler.cancel(ctx, it) }
-                        repo.save(list.filter { it.id != id })
+                        val removed = repo.update { list -> list.filter { it.id == id }.also { list.removeAll(it) } }
+                        removed.forEach { Scheduler.cancel(ctx, it) }
                         json(200, """{"status":"deleted"}""")
                     }
                     else -> json(404, """{"error":"unknown endpoint"}""")
                 }
             } catch (e: Exception) {
+                logger.error(TAG, "$method $uri failed: ${e.message}")
                 json(500, """{"error":"${e.message?.replace("\"","'")}"}""")
             }
         }
