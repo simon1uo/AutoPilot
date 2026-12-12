@@ -10,7 +10,9 @@ import io.github.simon1uo.autopilot.MainActivity
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.TaskRepository
 import io.github.simon1uo.autopilot.model.Task
+import io.github.simon1uo.autopilot.model.WeekPeriod
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 object Scheduler {
@@ -94,15 +96,70 @@ object Scheduler {
     fun computeNextTriggerMillis(task: Task, nowMillis: Long): Long? {
         if (task.intervalMinutes > 0) return nowMillis + task.intervalMinutes * 60_000L
         if (task.hour !in 0..23 || task.minute !in 0..59) return null
+        if (task.randomWindow) {
+            if (task.windowEndHour !in 0..23 || task.windowEndMinute !in 0..59) return null
+            if (windowLengthMinutes(task) == 0) return null
+        }
         val zone = ZoneId.systemDefault()
         val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
-        for (offset in 0L..7L) {
+        // 从昨天起遍历，覆盖跨午夜区间；最多向后 8 天（大小周最长间隔一周）。
+        for (offset in -1L..8L) {
             val date = today.plusDays(offset)
-            if (task.daysOfWeek.getOrNull(date.dayOfWeek.value - 1) != true) continue
-            val localTime = date.atTime(task.hour, task.minute)
-            val candidate = localTime.atZone(zone).toInstant().toEpochMilli()
+            if (!isAllowedDay(task, date)) continue
+            val candidate = triggerInstantOn(task, date, zone)
             if (candidate > nowMillis) return candidate
         }
         return null
+    }
+
+    /** 指定日期若执行，其触发时刻（固定时刻，或随机窗口内的确定性时刻）。 */
+    fun triggerInstantOn(task: Task, date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Long {
+        val offsetMinutes = if (task.randomWindow) randomOffsetMinutes(task, date) else 0L
+        return date.atTime(task.hour, task.minute)
+            .plusMinutes(offsetMinutes)
+            .atZone(zone).toInstant().toEpochMilli()
+    }
+
+    /** 随机窗口长度（分钟），支持跨午夜；0 表示开始=结束（无效）。 */
+    fun windowLengthMinutes(task: Task): Int {
+        val start = task.hour * 60 + task.minute
+        val end = task.windowEndHour * 60 + task.windowEndMinute
+        var span = end - start
+        if (span < 0) span += 24 * 60
+        return span
+    }
+
+    /** 该任务在指定日期是否排班。 */
+    fun isAllowedDay(task: Task, date: LocalDate): Boolean = when (task.weekPeriod) {
+        WeekPeriod.WEEKLY -> task.daysOfWeek.getOrNull(date.dayOfWeek.value - 1) == true
+        WeekPeriod.ALTERNATING -> {
+            val dow = date.dayOfWeek.value // 1=周一 .. 7=周日
+            if (isBigWeek(task.bigWeekAnchorEpochDay, date.toEpochDay())) dow in 1..6 else dow in 1..5
+        }
+    }
+
+    /** 以 anchor 所在周为「大周」，逐周交替；判断 date 所在周是否为大周。 */
+    fun isBigWeek(anchorEpochDay: Long, dateEpochDay: Long): Boolean {
+        val weeks = Math.floorDiv(mondayEpochDay(dateEpochDay) - mondayEpochDay(anchorEpochDay), 7L)
+        return Math.floorMod(weeks, 2L) == 0L
+    }
+
+    private fun mondayEpochDay(epochDay: Long): Long =
+        epochDay - Math.floorMod(epochDay + 3, 7L)
+
+    /** 在窗口内确定性地取一个分钟偏移（[0, span]）。 */
+    private fun randomOffsetMinutes(task: Task, date: LocalDate): Long {
+        val span = windowLengthMinutes(task)
+        if (span <= 0) return 0L
+        val seed = mix64(task.id * 0x9E3779B97F4A7C15uL.toLong() + date.toEpochDay())
+        return Math.floorMod(mix64(seed), (span + 1).toLong())
+    }
+
+    /** SplitMix64，保证跨进程/跨版本稳定。 */
+    private fun mix64(value: Long): Long {
+        var z = value
+        z = (z xor (z ushr 30)) * -0x40a7b892e31b1a47L // 0xBF58476D1CE4E5B9
+        z = (z xor (z ushr 27)) * -0x6b2fb644ecceee15L // 0x94D049BB133111EB
+        return z xor (z ushr 31)
     }
 }

@@ -2,6 +2,10 @@ package io.github.simon1uo.autopilot.model
 
 import kotlinx.serialization.Serializable
 
+/** 调度周期：每周固定星期 / 大小周交替。 */
+@Serializable
+enum class WeekPeriod { WEEKLY, ALTERNATING }
+
 /**
  * 一个自动化任务：定时规则 + 一串按顺序执行的动作。
  */
@@ -10,10 +14,10 @@ data class Task(
     val id: Long = System.currentTimeMillis(),
     val name: String = "新任务",
     val enabled: Boolean = true,
-    /* 时间 (每天 HH:mm) */
+    /* 时间 (每天 HH:mm)；随机窗口模式下为窗口开始时间 */
     val hour: Int = 7,
     val minute: Int = 0,
-    /* 星期几，下标 0=周一 .. 6=周日 */
+    /* 星期几，下标 0=周一 .. 6=周日（仅 WEEKLY 周期使用） */
     val daysOfWeek: List<Boolean> = List(7) { true },
     /* 重复间隔（分钟），0 = 不启用间隔，仅每天固定时间 */
     val intervalMinutes: Int = 0,
@@ -24,8 +28,29 @@ data class Task(
     val retryCount: Int = 1,
     val continueOnError: Boolean = true,
     val wakeHoldSeconds: Int = 10,
+    /* 调度周期：每周 / 大小周 */
+    val weekPeriod: WeekPeriod = WeekPeriod.WEEKLY,
+    /* 大小周锚定：某一个大周内任意一天的 epochDay（仅 ALTERNATING 使用） */
+    val bigWeekAnchorEpochDay: Long = 0L,
+    /* 时间区间随机：开启后在 [hour:minute, windowEndHour:windowEndMinute] 内随机，支持跨午夜 */
+    val randomWindow: Boolean = false,
+    val windowEndHour: Int = 0,
+    val windowEndMinute: Int = 0,
 ) {
     val hasAnyDay: Boolean get() = daysOfWeek.any { it }
-    val timeText: String get() =
-        if (intervalMinutes > 0) "每 ${intervalMinutes} 分钟" else String.format("%02d:%02d", hour, minute)
+    val isAlternating: Boolean get() = weekPeriod == WeekPeriod.ALTERNATING
+    val timeText: String get() = when {
+        intervalMinutes > 0 -> "每 ${intervalMinutes} 分钟"
+        randomWindow -> windowText()
+        else -> String.format("%02d:%02d", hour, minute)
+    }
+
+    /** 08:10–08:15 随机；跨午夜时结束显示「次日HH:mm」。 */
+    fun windowText(): String {
+        val starts = hour * 60 + minute
+        val ends = windowEndHour * 60 + windowEndMinute
+        val crossDay = ends <= starts
+        val end = String.format("%02d:%02d", windowEndHour, windowEndMinute)
+        return String.format("%02d:%02d–%s%s 随机", hour, minute, if (crossDay) "次日" else "", end)
+    }
 }

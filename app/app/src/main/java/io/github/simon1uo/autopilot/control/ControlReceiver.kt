@@ -10,6 +10,8 @@ import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.engine.Scheduler
 import io.github.simon1uo.autopilot.model.Action
 import io.github.simon1uo.autopilot.model.Task
+import io.github.simon1uo.autopilot.model.WeekPeriod
+import java.time.LocalDate
 
 /**
  * ADB 直通控制。示例：
@@ -47,6 +49,11 @@ class ControlReceiver : BroadcastReceiver() {
                         hour = intent.getIntExtra("hour", 7),
                         minute = intent.getIntExtra("minute", 0),
                         intervalMinutes = intent.getIntExtra("interval", 0),
+                        weekPeriod = if (intent.getStringExtra("weekPeriod") == "alternating") WeekPeriod.ALTERNATING else WeekPeriod.WEEKLY,
+                        bigWeekAnchorEpochDay = intent.getLongExtra("anchorEpochDay", LocalDate.now().toEpochDay()),
+                        randomWindow = intent.getBooleanExtra("random", false),
+                        windowEndHour = intent.getIntExtra("endHour", 0),
+                        windowEndMinute = intent.getIntExtra("endMinute", 0),
                         actions = acts,
                     )
                     repo.update { it.add(t) }

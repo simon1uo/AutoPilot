@@ -28,3 +28,13 @@
 - 定时：AlarmManager.setAlarmClock / setExactAndAllowWhileIdle
 - 亮屏：PowerManager.newWakeLock(0x3000000A).acquire(1000)
 - 打开：Intent(ACTION_MAIN)+setClassName+NEW_TASK
+
+## v0.6.0 调度增强（2026-12）
+| # | 项目 | 决定 |
+|---|------|------|
+| 9 | 大小周排班 | 大周：周一~周六（周日休）；小周：周一~周五（周六日休），逐周交替 |
+| 10 | 大周锚定 | 用户指定参考周（本周为大周/小周），存任务上的 bigWeekAnchorEpochDay，逐周交替 |
+| 11 | 周期维度 | Task.weekPeriod = WEEKLY / ALTERNATING；大小周时星期勾选不参与 |
+| 12 | 时间区间随机 | 固定模式支持 [开始, 结束] 分钟级随机，允许跨午夜；窗口无效（开始=结束）拒绝保存 |
+| 13 | 随机确定性 | 以 (task.id, 日期) 做 SplitMix64 确定性抽取，同任务同日结果稳定、不回写 |
+| 14 | 与间隔循环 | 随机区间只用于固定时间模式，间隔循环保持不变 |

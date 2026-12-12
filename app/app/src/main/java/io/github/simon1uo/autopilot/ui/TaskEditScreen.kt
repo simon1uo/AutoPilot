@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import io.github.simon1uo.autopilot.engine.CoreActions
+import io.github.simon1uo.autopilot.engine.Scheduler
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,6 +89,12 @@ fun TaskEditScreen(
     var retryCount by rememberSaveable { mutableIntStateOf(initial.retryCount) }
     var continueOnError by rememberSaveable { mutableStateOf(initial.continueOnError) }
     var wakeHold by rememberSaveable { mutableIntStateOf(initial.wakeHoldSeconds) }
+    var alternating by rememberSaveable { mutableStateOf(initial.weekPeriod == WeekPeriod.ALTERNATING) }
+    var anchorEpochDay by rememberSaveable { mutableStateOf(initial.bigWeekAnchorEpochDay) }
+    var randomWindow by rememberSaveable { mutableStateOf(initial.randomWindow) }
+    var endHour by rememberSaveable { mutableIntStateOf(initial.windowEndHour) }
+    var endMinute by rememberSaveable { mutableIntStateOf(initial.windowEndMinute) }
+    var showEndPicker by remember { mutableStateOf(false) }
     var showDiscard by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var validation by remember { mutableStateOf<String?>(null) }
@@ -103,6 +111,11 @@ fun TaskEditScreen(
         name = name, hour = hour, minute = minute, daysOfWeek = days, intervalMinutes = interval,
         actions = items.toActions(), retryCount = retryCount, continueOnError = continueOnError,
         wakeHoldSeconds = wakeHold,
+        weekPeriod = if (alternating) WeekPeriod.ALTERNATING else WeekPeriod.WEEKLY,
+        bigWeekAnchorEpochDay = anchorEpochDay,
+        randomWindow = randomWindow,
+        windowEndHour = endHour,
+        windowEndMinute = endMinute,
     )
 
     fun requestBack() {
@@ -114,9 +127,11 @@ fun TaskEditScreen(
 
     fun saveTask() {
         val bad = items.firstOrNull { it.action.type == ActionType.LAUNCH_APP && it.action.packageName.isBlank() }
+        val windowSpan = ((endHour * 60 + endMinute) - (hour * 60 + minute)).let { if (it < 0) it + 24 * 60 else it }
         validation = when {
             intervalMode && interval <= 0 -> "请输入大于 0 的间隔分钟数"
-            !intervalMode && days.none { it } -> "固定时间模式至少选择一天"
+            !intervalMode && randomWindow && windowSpan == 0 -> "随机区间的开始与结束时间不能相同"
+            !intervalMode && !alternating && days.none { it } -> "固定时间模式至少选择一天"
             items.isEmpty() -> "请至少添加一个动作"
             bad != null -> "请为启动 App 动作选择目标"
             else -> null
@@ -189,26 +204,82 @@ fun TaskEditScreen(
                     }
                 } else {
                     item {
-                        OutlinedButton(onClick = { showTimePicker = true }, shape = RoundedCornerShape(14.dp)) {
-                            Icon(Icons.Outlined.Schedule, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(String.format("%02d:%02d", hour, minute), fontWeight = FontWeight.Bold)
+                        Segments(listOf("固定时刻", "时间区间随机"), if (randomWindow) 1 else 0) {
+                            randomWindow = it == 1
+                            if (randomWindow && endHour == 0 && endMinute == 0) {
+                                val total = (hour * 60 + minute + 5) % (24 * 60)
+                                endHour = total / 60
+                                endMinute = total % 60
+                            }
+                            validation = null
                         }
                     }
                     item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("每天" to List(7) { true }, "工作日" to List(7) { it < 5 },
-                                "周末" to List(7) { it >= 5 }).forEach { (label, preset) ->
-                                FilterChip(days == preset, onClick = { days = preset; validation = null }, label = { Text(label) })
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedButton(onClick = { showTimePicker = true }, shape = RoundedCornerShape(14.dp)) {
+                                Icon(Icons.Outlined.Schedule, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text((if (randomWindow) "开始 " else "") + String.format("%02d:%02d", hour, minute), fontWeight = FontWeight.Bold)
+                            }
+                            if (randomWindow) {
+                                OutlinedButton(onClick = { showEndPicker = true }, shape = RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Outlined.Schedule, null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("结束 " + String.format("%02d:%02d", endHour, endMinute), fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
+                    if (randomWindow) {
+                        item {
+                            val span = ((endHour * 60 + endMinute) - (hour * 60 + minute)).let { if (it < 0) it + 24 * 60 else it }
+                            val crossMidnight = endHour * 60 + endMinute <= hour * 60 + minute
+                            Text(
+                                if (span == 0) "开始与结束时间不能相同"
+                                else "每次在 " + String.format("%02d:%02d", hour, minute) + "–" + String.format("%02d:%02d", endHour, endMinute) + " 内随机执行" + if (crossMidnight) "（跨午夜）" else "",
+                                color = if (span == 0) c.danger else c.textTertiary,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
                     item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf("一", "二", "三", "四", "五", "六", "日").forEachIndexed { index, label ->
-                                DayChip(label, days[index], Modifier.weight(1f)) {
-                                    days = days.toMutableList().also { it[index] = !it[index] }
-                                    validation = null
+                        FieldLabel("循环周期")
+                        Segments(listOf("每周", "大小周"), if (alternating) 1 else 0) {
+                            alternating = it == 1
+                            if (alternating && anchorEpochDay == 0L) anchorEpochDay = LocalDate.now().toEpochDay()
+                            validation = null
+                        }
+                    }
+                    if (alternating) {
+                        item {
+                            Text("大周：周一~周六 · 小周：周一~周五 · 周日固定休息",
+                                color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                        }
+                        item {
+                            val today = LocalDate.now().toEpochDay()
+                            val thisBig = Scheduler.isBigWeek(anchorEpochDay, today)
+                            FieldLabel("参考周（本周为" + (if (thisBig) "大周" else "小周") + "）")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(thisBig, onClick = { anchorEpochDay = today; validation = null }, label = { Text("本周为大周") })
+                                FilterChip(!thisBig, onClick = { anchorEpochDay = today + 7; validation = null }, label = { Text("本周为小周") })
+                            }
+                        }
+                    } else {
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("每天" to List(7) { true }, "工作日" to List(7) { it < 5 },
+                                    "周末" to List(7) { it >= 5 }).forEach { (label, preset) ->
+                                    FilterChip(days == preset, onClick = { days = preset; validation = null }, label = { Text(label) })
+                                }
+                            }
+                        }
+                        item {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf("一", "二", "三", "四", "五", "六", "日").forEachIndexed { index, label ->
+                                    DayChip(label, days[index], Modifier.weight(1f)) {
+                                        days = days.toMutableList().also { it[index] = !it[index] }
+                                        validation = null
+                                    }
                                 }
                             }
                         }
@@ -311,6 +382,7 @@ fun TaskEditScreen(
         dismissButton = { TextButton(onClick = { showDiscard = false }) { Text("继续编辑") } },
     )
     if (showTimePicker) TimePickerDialog(hour, minute, { h, m -> hour = h; minute = m; showTimePicker = false }, { showTimePicker = false })
+    if (showEndPicker) TimePickerDialog(endHour, endMinute, { h, m -> endHour = h; endMinute = m; showEndPicker = false }, { showEndPicker = false })
     if (showAddSheet) AddActionSheet(
         onPick = { type -> addAction(type); showAddSheet = false },
         onDismiss = { showAddSheet = false },
