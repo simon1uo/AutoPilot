@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-12
+
+### Changed
+- 发布 APK 改为正式 release keystore 签名，并附加 Sigstore cosign 供应链签名（每个 APK 附 .cosign.bundle）。
+
 ## [0.6.0] - 2026-12-03
 
 ### Added
