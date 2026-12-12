@@ -65,7 +65,7 @@ All data stays on your device — no upload, no tracking, no ads (see the [Priva
 - Update check: compares against the latest GitHub release, auto-check on launch + manual check (the `direct` flavor supports in-app self-update)
 
 **Control channels**
-- Built-in HTTP control server (default `:8080`) for scripted CRUD and immediate runs
+- Built-in HTTP control server (default `:8080`) for scripted CRUD, PUT/PATCH updates and immediate runs, with optional Bearer-token auth
 - ADB `am broadcast` command passthrough — no tapping needed for tests
 
 ## Screenshots
@@ -118,6 +118,8 @@ All responses are `application/json`.
 | POST | `/api/tasks/{id}/trigger` | Run now |
 | POST | `/api/tasks/{id}/toggle` | Toggle enable/disable |
 | DELETE | `/api/tasks/{id}` | Delete |
+| PUT | `/api/tasks/{id}` | Full replace (keeps id / order) |
+| PATCH | `/api/tasks/{id}` | Partial update (overlay provided fields only) |
 | GET | `/api/history?limit=50` | Execution history (up to 200 entries) |
 | GET | `/api/logs?lines=200` | Recent diagnostic log |
 
@@ -126,7 +128,12 @@ All responses are `application/json`.
 curl http://<phone-ip>:8080/api/tasks
 # Run the task with id=123
 curl -X POST http://<phone-ip>:8080/api/tasks/123/trigger
+# Full replace (PUT) / partial update (PATCH): keeps id and order
+curl -X PUT   http://<phone-ip>:8080/api/tasks/123 -H "Content-Type: application/json" --data-binary @task.json
+curl -X PATCH http://<phone-ip>:8080/api/tasks/123 -H "Content-Type: application/json" --data-binary '{"name":"Morning","enabled":false}'
 ```
+
+**Optional auth**: once an access token is set under "Settings → HTTP control server → Access token", every request except `GET /api/health` must send `Authorization: Bearer <token>` (or `X-Auth-Token`), otherwise `401`. Leave it blank to disable (default). Request body is capped at 1 MiB; larger bodies return `413`.
 
 ## ADB Control
 

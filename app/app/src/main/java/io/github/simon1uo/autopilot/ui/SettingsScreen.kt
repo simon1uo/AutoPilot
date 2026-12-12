@@ -45,6 +45,7 @@ import io.github.simon1uo.autopilot.model.Action
 import io.github.simon1uo.autopilot.model.Task
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.security.SecureRandom
 import io.github.simon1uo.autopilot.ui.theme.*
 import io.github.simon1uo.autopilot.ui.theme.ThemeState
 
@@ -59,6 +60,7 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
     var readiness by remember { mutableStateOf(Permissions.readUnattendedReadiness(ctx)) }
     var httpAutoStart by remember { mutableStateOf(store.httpAutoStart) }
     var portText by rememberSaveable { mutableStateOf(store.httpPort.toString()) }
+    var tokenText by rememberSaveable { mutableStateOf(store.httpToken) }
     var ip by remember { mutableStateOf<String?>(null) }
     val http by HttpServerService.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(ctx) {
@@ -154,6 +156,11 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                         if (http.port != null || httpAutoStart) HttpServerService.start(ctx)
                         else vm.message("端口已保存")
                     }
+                    HttpTokenRow(
+                        text = tokenText,
+                        onChange = { tokenText = it },
+                        onApply = { t -> store.httpToken = t; tokenText = t },
+                    )
                     val activePort = http.port
                     InfoRow("服务状态", if (activePort == null) "已停止" else "监听端口 $activePort")
                     if (activePort != null) InfoRow("本机地址", ip?.let { "http://$it:$activePort" } ?: "无可用 IPv4 地址")
@@ -405,6 +412,34 @@ private fun HttpPortRow(text: String, onChange: (String) -> Unit, willRestart: B
         }
     }
     Hairline()
+}
+
+@Composable
+private fun HttpTokenRow(text: String, onChange: (String) -> Unit, onApply: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        OutlinedTextField(
+            value = text, onValueChange = onChange,
+            modifier = Modifier.fillMaxWidth(), label = { Text("访问令牌（可选）") },
+            supportingText = { Text("留空则不校验；设置后请请求头带 Authorization: Bearer <token>") },
+            singleLine = true,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { onApply(text) }) { Text("保存令牌") }
+            TextButton(onClick = {
+                val generated = randomToken()
+                onChange(generated)
+                onApply(generated)
+            }) { Text("生成随机令牌") }
+        }
+    }
+    Hairline()
+}
+
+/** 生成 16 字节随机令牌的 hex 表示，降低弱口令概率。 */
+private fun randomToken(): String {
+    val bytes = ByteArray(16)
+    SecureRandom().nextBytes(bytes)
+    return bytes.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
 }
 
 /** 主题模式四档分段控件，点完立即全局生效 */

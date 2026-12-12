@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-12
+
+### Added
+- HTTP 控制服务新增 `PUT /api/tasks/{id}`（全量替换）与 `PATCH /api/tasks/{id}`（局部更新）：保留原任务 id 与 order，更新后先取消旧闹钟再按 `enabled` 重排，语义对齐 App 内编辑；抽出 `model/TaskMutator` 纯函数并补单元测试。
+- HTTP 控制服务支持可选 Bearer Token 鉴权（`Authorization: Bearer <token>` 或 `X-Auth-Token`，默认关闭，留空不校验，`GET /api/health` 免鉴权）；请求体上限 1 MiB，超出返回 `413`。
+- 设置页「HTTP 控制服务」新增「访问令牌（可选）」输入行（可一键生成随机令牌），保存即生效、无需重启服务。
+
 ## [0.6.1] - 2026-12-12
 
 ### Changed

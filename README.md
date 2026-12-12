@@ -65,7 +65,7 @@ AutoPilot 是一款**开源、免费、无订阅**的轻量 Android 自动化工
 - 版本更新：对比 GitHub 最新版本，启动自动检查 + 手动检查（`direct` 渠道支持应用内自更新）
 
 **控制通道**
-- 内建 HTTP 控制服务（默认 `:8080`），脚本化增删改查与立即执行
+- 内建 HTTP 控制服务（默认 `:8080`），脚本化增删改查、PUT/PATCH 更新与立即执行，可选 Bearer Token 鉴权
 - ADB `am broadcast` 命令直通，测试无需手动点屏
 
 ## 截图 / Screenshots
@@ -118,6 +118,8 @@ adb install -r app/build/outputs/apk/direct/debug/app-direct-debug.apk
 | POST | `/api/tasks/{id}/trigger` | 立即执行 |
 | POST | `/api/tasks/{id}/toggle` | 启停切换 |
 | DELETE | `/api/tasks/{id}` | 删除 |
+| PUT | `/api/tasks/{id}` | 全量替换任务（保留 id / order） |
+| PATCH | `/api/tasks/{id}` | 局部更新任务（仅覆盖给出的字段） |
 | GET | `/api/history?limit=50` | 执行历史（最多 200 条） |
 | GET | `/api/logs?lines=200` | 最近诊断日志 |
 
@@ -126,7 +128,12 @@ adb install -r app/build/outputs/apk/direct/debug/app-direct-debug.apk
 curl http://<手机IP>:8080/api/tasks
 # 立即执行 id=123 的任务
 curl -X POST http://<手机IP>:8080/api/tasks/123/trigger
+# 全量替换（PUT）/ 局部更新（PATCH）：保留 id 与 order
+curl -X PUT   http://<手机IP>:8080/api/tasks/123 -H "Content-Type: application/json" --data-binary @task.json
+curl -X PATCH http://<手机IP>:8080/api/tasks/123 -H "Content-Type: application/json" --data-binary '{"name":"早班","enabled":false}'
 ```
+
+**可选鉴权**：在「设置 → HTTP 控制服务 → 访问令牌」填入 token 后，除 `GET /api/health` 外所有请求需带 `Authorization: Bearer <token>`（或 `X-Auth-Token`），否则返回 `401`；留空则不校验（默认）。请求体上限 1 MiB，超出返回 `413`。
 
 ## ADB 直通
 

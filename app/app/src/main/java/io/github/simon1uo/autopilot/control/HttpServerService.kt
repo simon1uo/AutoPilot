@@ -17,6 +17,9 @@ import io.github.simon1uo.autopilot.engine.Scheduler
 import io.github.simon1uo.autopilot.model.Task
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import io.github.simon1uo.autopilot.model.TaskMutator
+import java.security.MessageDigest
 import org.json.JSONObject
 
 /**
@@ -24,12 +27,16 @@ import org.json.JSONObject
  * GET  /api/tasks            -> 列出任务(JSON)
  * POST /api/tasks            -> 新建任务(JSON body)
  * DELETE /api/tasks/{id}     -> 删除
+ * PUT  /api/tasks/{id}       -> 全量替换任务(JSON body)
+ * PATCH /api/tasks/{id}      -> 局部更新任务(JSON body)
  * POST /api/tasks/{id}/trigger -> 立即触发
  * POST /api/tasks/{id}/toggle  -> 启停
  * GET  /api/history?limit=50
  * GET  /api/logs?lines=200
  * GET  /api/health
  */
+private const val MAX_BODY = 1024L * 1024
+
 class HttpServerService : Service() {
     data class State(val port: Int? = null, val error: String? = null)
 
@@ -122,6 +129,9 @@ class HttpServerService : Service() {
             val method = session.method
             val logger = AppLogger(ctx)
             logger.info(TAG, "$method $uri")
+            val token = SettingsStore(ctx).httpToken
+            if (token.isNotBlank() && uri != "/api/health" && !authorized(session, token))
+                return json(401, """{"error":"unauthorized"}""")
             return try {
                 when {
                     uri == "/api/health" -> json(200, """{"ok":true,"app":"AutoPilot"}""")
@@ -166,6 +176,8 @@ class HttpServerService : Service() {
                         removed.forEach { Scheduler.cancel(ctx, it) }
                         json(200, """{"status":"deleted"}""")
                     }
+                    uri.matches(Regex("/api/tasks/[0-9]+")) && method == Method.PUT -> updateTask(session, full = true)
+                    uri.matches(Regex("/api/tasks/[0-9]+")) && method == Method.PATCH -> updateTask(session, full = false)
                     else -> json(404, """{"error":"unknown endpoint"}""")
                 }
             } catch (e: Exception) {
@@ -177,8 +189,11 @@ class HttpServerService : Service() {
         private fun readBody(session: IHTTPSession): String {
             // 直接读取原始输入流并按 UTF-8 解码，避免 NanoHTTPD 按 ISO-8859-1 处理导致中文乱码。
             return try {
-                val len = session.headers["content-length"]?.toIntOrNull() ?: 0
-                if (len <= 0) return "{}"
+                val contentLength = session.headers["content-length"]?.toLongOrNull() ?: 0L
+                if (contentLength <= 0L) return "{}"
+                // 超过上限时不分配超大数组，避免 OOM；updateTask 已先返回 413。
+                if (contentLength > MAX_BODY) return "{}"
+                val len = contentLength.toInt()
                 val buf = ByteArray(len)
                 var off = 0
                 val ins = session.inputStream
@@ -190,6 +205,74 @@ class HttpServerService : Service() {
                 String(buf, 0, off, Charsets.UTF_8)
             } catch (_: Exception) { "{}" }
         }
+
+        /**
+         * PUT/PATCH /api/tasks/{id}：在 repo.update 锁内完成合并+校验（读写原子），锁外调度。
+         * full=true 全量替换；full=false 局部更新。
+         */
+        private fun updateTask(session: IHTTPSession, full: Boolean): Response {
+            val id = session.uri.trimEnd('/').split("/").last().toLong()
+            val contentLength = session.headers["content-length"]?.toLongOrNull() ?: 0L
+            if (contentLength > MAX_BODY) return json(413, """{"error":"body too large"}""")
+            val raw = readBody(session)
+            var old: Task? = null
+            var result: Task? = null
+            var problem: String? = null
+            try {
+                repo.update { list ->
+                    val i = list.indexOfFirst { it.id == id }
+                    if (i < 0) return@update
+                    val existing = list[i]
+                    val merged = try {
+                        if (full) {
+                            val obj = json.parseToJsonElement(raw).jsonObject
+                            TaskMutator.full(
+                                existing,
+                                json.decodeFromJsonElement(Task.serializer(), obj),
+                                bodyHasId = obj.containsKey("id"),
+                                pathId = id,
+                            )
+                        } else {
+                            TaskMutator.patch(existing, json.parseToJsonElement(raw).jsonObject, id)
+                        }
+                    } catch (e: Exception) {
+                        problem = "invalid body: " + e.message
+                        return@update
+                    }
+                    val err = TaskMutator.validate(merged)
+                    if (err != null) {
+                        problem = err
+                        return@update
+                    }
+                    old = existing
+                    result = merged
+                    list[i] = merged
+                }
+            } catch (e: Exception) {
+                problem = e.message ?: "update failed"
+            }
+
+            return when {
+                problem != null -> json(400, errorBody(problem!!))
+                result == null -> json(404, """{"error":"not found"}""")
+                else -> {
+                    old?.let { Scheduler.cancel(ctx, it) }
+                    Scheduler.schedule(ctx, result!!)
+                    json(200, json.encodeToString<Task>(result!!))
+                }
+            }
+        }
+
+        /** 可选 Bearer Token 鉴权：Authorization: Bearer <t> 或 X-Auth-Token；常量时间比较。 */
+        private fun authorized(session: IHTTPSession, token: String): Boolean {
+            val bearer = session.headers["authorization"]?.trim()?.removePrefix("Bearer ")?.trim()
+            val direct = session.headers["x-auth-token"]?.trim()
+            val provided = bearer ?: direct ?: return false
+            if (provided.isEmpty()) return false
+            return MessageDigest.isEqual(provided.toByteArray(), token.toByteArray())
+        }
+
+        private fun errorBody(msg: String): String = JSONObject().put("error", msg).toString()
 
         private fun json(code: Int, body: String): Response {
             val bytes = body.toByteArray(Charsets.UTF_8)

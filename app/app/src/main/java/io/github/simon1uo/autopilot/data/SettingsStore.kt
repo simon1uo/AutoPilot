@@ -30,6 +30,11 @@ class SettingsStore(ctx: Context) {
         get() = sp.getInt("http_port", 8080)
         set(v) = sp.edit().putInt("http_port", v.coerceIn(1024, 65535)).apply()
 
+    /** HTTP 访问令牌；空字符串 = 不校验（默认）。 */
+    var httpToken: String
+        get() = sp.getString("http_token", "") ?: ""
+        set(v) = sp.edit().putString("http_token", v.trim()).apply()
+
     var notifyOnTaskRun: Boolean
         get() = sp.getBoolean("notify_on_task_run", true)
         set(v) = sp.edit().putBoolean("notify_on_task_run", v).apply()
