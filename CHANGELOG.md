@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-12
+
+### Added
+- 约束条件（仅当）：`Condition`（CHARGING/BATTERY_ABOVE/BELOW/WIFI_CONNECTED/DISCONNECTED/BLUETOOTH_CONNECTED/SCREEN_ON/OFF），`engine/ConditionEvaluator` 求值；`CoreActions.runTask` 执行前判断，不满足整条跳过并记入历史。
+- 新动作：打开 URL、HTTP 请求（GET/POST，仅 http/https，10s 超时）、勿扰模式（需勿扰访问授权）、媒体控制（best-effort）、拨号/短信（打开预填，不静默发送）；WiFi/蓝牙在受限系统明确提示。
+- 体验：整条任务试运行（逐步展示结果，不写历史）；历史统计（成功/受限/失败/成功率/平均漂移）与 CSV 导出（SAF）。
+
 ## [0.8.2] - 2026-12-12
 
 ### Added

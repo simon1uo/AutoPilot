@@ -14,4 +14,9 @@ fun ActionType.iconVector(): ImageVector = when (this) {
     ActionType.TOGGLE_BLUETOOTH -> Icons.Outlined.Bluetooth
     ActionType.NOTIFY -> Icons.Outlined.Notifications
     ActionType.BEEP_VIBRATE -> Icons.Outlined.Vibration
+    ActionType.OPEN_URL -> Icons.Outlined.Link
+    ActionType.HTTP_REQUEST -> Icons.Outlined.Cloud
+    ActionType.DND -> Icons.Outlined.DoNotDisturbOn
+    ActionType.MEDIA_CONTROL -> Icons.Outlined.MusicNote
+    ActionType.DIAL_SMS -> Icons.Outlined.Phone
 }

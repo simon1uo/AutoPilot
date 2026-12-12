@@ -51,12 +51,14 @@ All data stays on your device — no upload, no tracking, no ads (see the [Priva
 
 **Action sequences**
 - Chain multiple actions per task, executed in order; add / delete / drag-handle reorder / per-step enable & dry-run
-- 8 action types: Wake screen · Launch app · Wait · Set volume · Wi-Fi toggle · Bluetooth toggle · Notify · Beep/vibrate
+- 13 action types: Wake screen · Launch app · Wait · Set volume · Wi-Fi toggle · Bluetooth toggle · Notify · Beep/vibrate · Open URL · HTTP request · Do Not Disturb · Media control · Dial/SMS (opens pre-filled, never silent)
 - Notification text supports template tokens: `{time}` `{date}` `{weekday}` `{battery}` `{charging}` `{task}` (case-insensitive, unknown tokens kept as-is)
 
 **Execution & history**
 - Scheduled, manual, HTTP and ADB triggers share one foreground serial queue: wake trampoline → launch retry → continue or abort on failure
 - Structured execution history: trigger source, schedule drift, device environment and per-step results, backward compatible with the old format
+- Conditions ("only when"): charging / battery threshold / Wi-Fi / Bluetooth / screen on-off; the whole task is skipped when unmet and recorded
+- Whole-task dry-run; history stats (success rate / drift) and CSV export
 - Rolling diagnostic log, copyable and shareable
 - "Why didn't it run last time" diagnosis: records planned/fired/result; on app open flags likely missed runs with possible causes (undetectable while app isn't running; review-only, not a real-time watchdog)
 - Failure notification tap-through: tapping the task-run notification opens that execution's details

@@ -23,6 +23,17 @@ data class Action(
     val turnOn: Boolean = true,
     /* 通知/提示音文本 */
     val message: String = "",
+    /* 打开 URL */
+    val url: String = "",
+    /* HTTP 请求 */
+    val httpMethod: String = "GET",
+    val httpHeaders: String = "",
+    val httpBody: String = "",
+    /* 媒体控制命令 */
+    val mediaCommand: String = "PLAY_PAUSE",
+    /* 拨号/短信 */
+    val phoneNumber: String = "",
+    val smsText: String = "",
 ) {
     companion object {
         fun wake() = Action(type = ActionType.WAKE_SCREEN)
@@ -34,6 +45,13 @@ data class Action(
         fun bluetooth(on: Boolean = true) = Action(type = ActionType.TOGGLE_BLUETOOTH, turnOn = on)
         fun notify(msg: String = "AutoPilot 任务已执行") = Action(type = ActionType.NOTIFY, message = msg)
         fun beep() = Action(type = ActionType.BEEP_VIBRATE)
+        fun openUrl(u: String) = Action(type = ActionType.OPEN_URL, url = u)
+        fun http(url: String, method: String = "GET", headers: String = "", body: String = "") =
+            Action(type = ActionType.HTTP_REQUEST, url = url, httpMethod = method, httpHeaders = headers, httpBody = body)
+        fun dnd(on: Boolean = true) = Action(type = ActionType.DND, turnOn = on)
+        fun media(cmd: String = "PLAY_PAUSE") = Action(type = ActionType.MEDIA_CONTROL, mediaCommand = cmd)
+        fun dialSms(number: String, text: String = "") =
+            Action(type = ActionType.DIAL_SMS, phoneNumber = number, smsText = text)
     }
 }
 
@@ -47,6 +65,11 @@ enum class ActionType(val label: String, val icon: String) {
     @SerialName("toggle_bluetooth") TOGGLE_BLUETOOTH("蓝牙开关", "bluetooth"),
     @SerialName("notify") NOTIFY("发送通知", "bell"),
     @SerialName("beep_vibrate") BEEP_VIBRATE("提示音/震动", "sound"),
+    @SerialName("open_url") OPEN_URL("打开 URL", "url"),
+    @SerialName("http_request") HTTP_REQUEST("HTTP 请求", "http"),
+    @SerialName("dnd") DND("勿扰模式", "dnd"),
+    @SerialName("media_control") MEDIA_CONTROL("媒体控制", "media"),
+    @SerialName("dial_sms") DIAL_SMS("拨号/短信", "dial"),
 }
 
 /** 简短摘要，用于卡片/列表显示 */
@@ -59,4 +82,9 @@ fun Action.summary(): String = when (type) {
     ActionType.TOGGLE_BLUETOOTH -> if (turnOn) "打开蓝牙" else "关闭蓝牙"
     ActionType.NOTIFY -> "通知：${message.ifBlank { "(空)" }}"
     ActionType.BEEP_VIBRATE -> "响铃 + 震动"
+    ActionType.OPEN_URL -> "打开 " + url.ifBlank { "(未配置)" }
+    ActionType.HTTP_REQUEST -> "HTTP " + httpMethod + " " + url.ifBlank { "(未配置)" }
+    ActionType.DND -> if (turnOn) "开启勿扰" else "关闭勿扰"
+    ActionType.MEDIA_CONTROL -> "媒体：" + mediaCommand
+    ActionType.DIAL_SMS -> if (smsText.isNotBlank()) "短信：" + phoneNumber else "拨号：" + phoneNumber.ifBlank { "(未配置)" }
 }

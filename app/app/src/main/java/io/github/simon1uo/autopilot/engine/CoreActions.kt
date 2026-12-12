@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
@@ -17,6 +18,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.view.KeyEvent
 import io.github.simon1uo.autopilot.MainActivity
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.HistoryRepository
@@ -36,6 +38,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.net.HttpURLConnection
+import java.net.URL
 
 object CoreActions {
     private const val TAG = "CoreActions"
@@ -58,6 +62,27 @@ object CoreActions {
         val steps = mutableListOf<StepLogEntry>()
         var aborted = false
         logger.info(TAG, "Started taskId=${task.id} source=$triggerSource scheduledAt=$scheduledAt")
+
+        // 前置条件：全部启用条件均满足才执行后续动作。
+        if (task.conditions.any { it.enabled }) {
+            val cond = evaluate(ctx, task.conditions)
+            if (!cond.passed) {
+                val reason = cond.failedReason ?: "条件未满足"
+                val entry = HistoryEntry(
+                    taskId = task.id, taskName = task.name, timestamp = startedAt,
+                    success = false, message = reason,
+                    stepLog = listOf("条件: SKIPPED " + reason),
+                    triggerSource = triggerSource, scheduledAt = scheduledAt,
+                    startedAt = startedAt, finishedAt = System.currentTimeMillis(),
+                    durationMs = SystemClock.elapsedRealtime() - startedElapsed,
+                    driftMs = scheduledAt?.let { startedAt - it }, warningCount = 0,
+                    environment = null, steps = emptyList(),
+                )
+                withContext(Dispatchers.IO) { HistoryRepository(ctx).add(entry) }
+                logger.info(TAG, "Task skipped by condition taskId=${task.id} reason=$reason")
+                return@withLock entry
+            }
+        }
 
         for ((index, action) in task.actions.withIndex()) {
             onProgress(index + 1, task.actions.size, action.type.label)
@@ -182,6 +207,11 @@ object CoreActions {
                 vibrator.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
                 ctx.getSystemService(AudioManager::class.java).playSoundEffect(AudioManager.FX_KEY_CLICK)
             }
+            ActionType.OPEN_URL -> return openUrl(ctx, action)
+            ActionType.HTTP_REQUEST -> return httpRequest(ctx, action)
+            ActionType.DND -> return setDnd(ctx, action)
+            ActionType.MEDIA_CONTROL -> return mediaControl(ctx, action)
+            ActionType.DIAL_SMS -> return dialSms(ctx, action)
         }
         return ActionResult()
     }
@@ -247,6 +277,98 @@ object CoreActions {
         val accepted = if (on) adapter.enable() else adapter.disable()
         return if (accepted) ActionResult(detail = "系统已接受蓝牙切换请求")
             else ActionResult(StepStatus.RESTRICTED, "系统拒绝蓝牙切换请求，Android 13+ 限制应用切换蓝牙")
+    }
+
+    private suspend fun openUrl(ctx: Context, action: Action): ActionResult {
+        val url = action.url.trim()
+        if (url.isBlank()) return ActionResult(StepStatus.FAILED, "未配置 URL")
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val outcome = WakeTrampolineActivity.run(ctx, 10, intent)
+            if (outcome.status == StepStatus.SUCCESS) ActionResult(detail = "已打开链接") else outcome
+        } catch (e: Exception) {
+            ActionResult(StepStatus.FAILED, e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    private suspend fun httpRequest(ctx: Context, action: Action): ActionResult {
+        val url = action.url.trim()
+        if (url.isBlank()) return ActionResult(StepStatus.FAILED, "未配置 URL")
+        val scheme = runCatching { Uri.parse(url).scheme?.lowercase() }.getOrNull()
+        if (scheme != "http" && scheme != "https")
+            return ActionResult(StepStatus.RESTRICTED, "仅支持 http/https")
+        return withContext(Dispatchers.IO) {
+            try {
+                val method = action.httpMethod.ifBlank { "GET" }.uppercase()
+                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    requestMethod = method
+                    connectTimeout = 10_000
+                    readTimeout = 10_000
+                    action.httpHeaders.lineSequence().forEach { line ->
+                        val trimmed = line.trim()
+                        if (trimmed.isNotEmpty()) {
+                            val idx = trimmed.indexOf(':')
+                            if (idx > 0) setRequestProperty(
+                                trimmed.substring(0, idx).trim(),
+                                trimmed.substring(idx + 1).trim(),
+                            )
+                        }
+                    }
+                    if (method == "POST" && action.httpBody.isNotEmpty()) {
+                        doOutput = true
+                        outputStream.use { it.write(action.httpBody.toByteArray()) }
+                    }
+                }
+                val code = conn.responseCode
+                val stream = if (code in 200..399) conn.inputStream else conn.errorStream
+                val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                conn.disconnect()
+                val snippet = body.replace("\n", " ").take(512)
+                ActionResult(detail = "HTTP $code $snippet".trim())
+            } catch (e: Exception) {
+                ActionResult(StepStatus.FAILED, e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    private fun setDnd(ctx: Context, action: Action): ActionResult {
+        val notifications = ctx.getSystemService(NotificationManager::class.java)
+        if (!notifications.isNotificationPolicyAccessGranted)
+            return ActionResult(StepStatus.RESTRICTED, "未授权『勿扰访问』，请在系统设置授予")
+        notifications.setInterruptionFilter(
+            if (action.turnOn) NotificationManager.INTERRUPTION_FILTER_PRIORITY
+            else NotificationManager.INTERRUPTION_FILTER_ALL
+        )
+        return ActionResult(detail = if (action.turnOn) "已开启勿扰（仅优先）" else "已关闭勿扰")
+    }
+
+    private fun mediaControl(ctx: Context, action: Action): ActionResult {
+        val keyCode = when (action.mediaCommand.uppercase()) {
+            "PLAY", "PAUSE", "PLAY_PAUSE" -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            "NEXT" -> KeyEvent.KEYCODE_MEDIA_NEXT
+            "PREVIOUS" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            else -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        }
+        val audio = ctx.getSystemService(AudioManager::class.java)
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        return ActionResult(detail = "已发送媒体按键（best-effort）")
+    }
+
+    private fun dialSms(ctx: Context, action: Action): ActionResult {
+        val number = action.phoneNumber.trim()
+        if (number.isBlank()) return ActionResult(StepStatus.FAILED, "未配置号码")
+        val sms = action.smsText
+        return try {
+            val intent = if (sms.isNotBlank())
+                Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number")).putExtra("sms_body", sms)
+            else Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(intent)
+            ActionResult(detail = if (sms.isNotBlank()) "已打开短信预填" else "已打开拨号")
+        } catch (e: Exception) {
+            ActionResult(StepStatus.FAILED, e.message ?: e.javaClass.simpleName)
+        }
     }
 
     private fun notify(ctx: Context, message: String, runNotification: Boolean = false, sound: Boolean = true, taskId: Long? = null) {

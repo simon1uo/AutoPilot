@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import io.github.simon1uo.autopilot.engine.CoreActions
+import io.github.simon1uo.autopilot.engine.evaluate
 import io.github.simon1uo.autopilot.engine.Scheduler
 import io.github.simon1uo.autopilot.engine.HolidayCalendar
 import java.time.Instant
@@ -127,6 +128,13 @@ fun TaskEditScreen(
     var showAddSheet by remember { mutableStateOf(false) }
     var editingUid by remember { mutableStateOf<Long?>(null) }
     val listState = rememberLazyListState()
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var conditions by remember { mutableStateOf(initial.conditions) }
+    var showConditionMenu by remember { mutableStateOf(false) }
+    var trialRunning by remember { mutableStateOf(false) }
+    var trialFailure by remember { mutableStateOf<String?>(null) }
+    var trialResult by remember { mutableStateOf<List<StepLogEntry>?>(null) }
 
     // 拖拽状态（仅作用于动作列表的拖拽手柄）
     var draggingUid by remember { mutableStateOf<Long?>(null) }
@@ -153,6 +161,7 @@ fun TaskEditScreen(
         pausedUntil = pausedUntilMillis,
         activeFrom = activeFromMillis,
         activeUntil = activeUntilMillis,
+        conditions = conditions,
     )
 
     fun requestBack() {
@@ -195,6 +204,30 @@ fun TaskEditScreen(
         if (toIndex in items.indices && fromIndex in items.indices && fromIndex != toIndex) {
             val it = items.removeAt(fromIndex)
             items.add(toIndex, it)
+        }
+    }
+
+    /** 试运行整条任务：先判断条件，再按序执行启用的动作；不写历史。 */
+    fun runTrial() {
+        if (trialRunning) return
+        trialRunning = true
+        trialFailure = null
+        trialResult = null
+        scope.launch {
+            try {
+                val cond = evaluate(ctx, draft.conditions)
+                if (!cond.passed) {
+                    trialFailure = cond.failedReason ?: "条件未满足"
+                    return@launch
+                }
+                val logs = mutableListOf<StepLogEntry>()
+                draft.actions.filter { it.enabled }.forEach { action ->
+                    logs.add(CoreActions.runSingleAction(ctx, action, draft.wakeHoldSeconds))
+                }
+                trialResult = logs
+            } finally {
+                trialRunning = false
+            }
         }
     }
 
@@ -402,6 +435,78 @@ fun TaskEditScreen(
 
                 item {
                     Spacer(Modifier.height(6.dp))
+                    FieldLabel("仅当（条件）")
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (conditions.isEmpty()) {
+                            Text("留空表示总是满足", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                        }
+                        conditions.forEachIndexed { idx, cond ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.card).padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(cond.type.label(), color = c.textPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                    if (cond.type == ConditionType.BATTERY_ABOVE || cond.type == ConditionType.BATTERY_BELOW) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            OutlinedTextField(
+                                                value = cond.value.toString(),
+                                                onValueChange = { txt ->
+                                                    val v = txt.filter(Char::isDigit).toIntOrNull()?.coerceIn(0, 100) ?: 0
+                                                    conditions = conditions.mapIndexed { i, cc -> if (i == idx) cc.copy(value = v) else cc }
+                                                },
+                                                singleLine = true,
+                                                modifier = Modifier.width(88.dp),
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                colors = OutlinedTextFieldDefaults.colors(
+                                                    focusedContainerColor = c.cardHigh, unfocusedContainerColor = c.cardHigh,
+                                                    focusedBorderColor = c.accent, unfocusedBorderColor = c.hairline,
+                                                    focusedTextColor = c.textPrimary, unfocusedTextColor = c.textPrimary,
+                                                    cursorColor = c.accent,
+                                                ),
+                                            )
+                                            Text("%", color = c.textSecondary)
+                                        }
+                                    }
+                                }
+                                Switch(checked = cond.enabled, onCheckedChange = { on ->
+                                    conditions = conditions.mapIndexed { i, cc -> if (i == idx) cc.copy(enabled = on) else cc }
+                                })
+                                IconButton(onClick = { conditions = conditions.filterIndexed { i, _ -> i != idx } }) {
+                                    Icon(Icons.Outlined.Close, "删除条件", tint = c.textTertiary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                        Box {
+                            OutlinedButton(
+                                onClick = { showConditionMenu = true },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent),
+                            ) {
+                                Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("添加条件", fontWeight = FontWeight.Bold)
+                            }
+                            DropdownMenu(expanded = showConditionMenu, onDismissRequest = { showConditionMenu = false }) {
+                                ConditionType.entries.forEach { type ->
+                                    DropdownMenuItem(
+                                        text = { Text(type.label()) },
+                                        onClick = {
+                                            val initValue = if (type == ConditionType.BATTERY_ABOVE || type == ConditionType.BATTERY_BELOW) 20 else 0
+                                            conditions = conditions + Condition(type = type, enabled = true, value = initValue)
+                                            showConditionMenu = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FieldLabel("动作序列")
                         Spacer(Modifier.weight(1f))
@@ -485,6 +590,20 @@ fun TaskEditScreen(
                             valueRange = 5f..30f, steps = 24)
                     }
                 }
+                item {
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { runTrial() },
+                        enabled = !trialRunning && items.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent),
+                    ) {
+                        Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (trialRunning) "试运行中…" else "试运行整条任务", fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }
@@ -521,6 +640,36 @@ fun TaskEditScreen(
         onPick = { type -> addAction(type); showAddSheet = false },
         onDismiss = { showAddSheet = false },
     )
+    trialFailure?.let { reason ->
+        AlertDialog(
+            onDismissRequest = { trialFailure = null },
+            title = { Text("条件未满足") },
+            text = { Text(reason) },
+            confirmButton = { TextButton(onClick = { trialFailure = null }) { Text("知道了", color = c.accent) } },
+        )
+    }
+    trialResult?.let { logs ->
+        AlertDialog(
+            onDismissRequest = { trialResult = null },
+            title = { Text("试运行结果") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (logs.isEmpty()) {
+                        Text("没有启用的动作可执行", color = c.textSecondary)
+                    }
+                    logs.forEachIndexed { i, step ->
+                        Text(
+                            "步骤 ${i + 1}：${step.label} — ${step.status.displayName()}" +
+                                if (step.detail.isNotBlank()) " ${step.detail}" else "",
+                            color = statusColor(step.status),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { trialResult = null }) { Text("关闭", color = c.accent) } },
+        )
+    }
     val editingItem = items.firstOrNull { it.uid == editingUid }
     if (editingItem != null) {
         ActionConfigDialog(
@@ -546,6 +695,11 @@ private fun defaultAction(type: ActionType): Action = when (type) {
     ActionType.TOGGLE_BLUETOOTH -> Action.bluetooth(true)
     ActionType.NOTIFY -> Action.notify()
     ActionType.BEEP_VIBRATE -> Action.beep()
+    ActionType.OPEN_URL -> Action.openUrl("")
+    ActionType.HTTP_REQUEST -> Action.http("")
+    ActionType.DND -> Action.dnd(true)
+    ActionType.MEDIA_CONTROL -> Action.media("PLAY_PAUSE")
+    ActionType.DIAL_SMS -> Action.dialSms("")
 }
 
 /** 需要进入配置的动作类型 */
@@ -571,6 +725,25 @@ fun NeonTextField(value: String, onChange: (String) -> Unit, placeholder: String
         shape = RoundedCornerShape(14.dp),
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = c.card, unfocusedContainerColor = c.card,
+            focusedBorderColor = c.accent, unfocusedBorderColor = c.hairline,
+            focusedTextColor = c.textPrimary, unfocusedTextColor = c.textPrimary,
+            cursorColor = c.accent,
+        ),
+    )
+}
+
+@Composable
+fun NeonMultilineField(value: String, onChange: (String) -> Unit, placeholder: String, minLines: Int = 3) {
+    val c = LocalAutoColors.current
+    OutlinedTextField(
+        value = value, onValueChange = onChange,
+        placeholder = { Text(placeholder, color = c.textTertiary) },
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        minLines = minLines,
+        keyboardOptions = KeyboardOptions.Default,
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = c.card, unfocusedContainerColor = c.card,
             focusedBorderColor = c.accent, unfocusedBorderColor = c.hairline,
@@ -702,10 +875,63 @@ fun ActionConfigDialog(action: Action, wakeHoldSeconds: Int, onSave: (Action) ->
                             Text(if (current.appLabel.isBlank()) "选择 App" else "目标：${current.appLabel}")
                         }
                     }
+                    ActionType.OPEN_URL -> {
+                        NeonTextField(current.url, { current = current.copy(url = it) }, "链接 URL", KeyboardType.Uri)
+                    }
+                    ActionType.HTTP_REQUEST -> {
+                        NeonTextField(current.url, { current = current.copy(url = it) }, "请求 URL", KeyboardType.Uri)
+                        Segments(listOf("GET", "POST"), if (current.httpMethod == "POST") 1 else 0) { idx ->
+                            current = current.copy(httpMethod = if (idx == 1) "POST" else "GET")
+                        }
+                        NeonMultilineField(current.httpHeaders, { current = current.copy(httpHeaders = it) }, "请求头（每行 k: v）")
+                        if (current.httpMethod == "POST") {
+                            NeonMultilineField(current.httpBody, { current = current.copy(httpBody = it) }, "请求体 Body（POST）")
+                        }
+                    }
+                    ActionType.DND -> {
+                        Segments(listOf("开启勿扰", "关闭勿扰"), if (current.turnOn) 0 else 1) { idx ->
+                            current = current.copy(turnOn = idx == 0)
+                        }
+                    }
+                    ActionType.MEDIA_CONTROL -> {
+                        Segments(listOf("播放/暂停", "下一首", "上一首"), when (current.mediaCommand) {
+                            "NEXT" -> 1
+                            "PREVIOUS" -> 2
+                            else -> 0
+                        }) { idx ->
+                            current = current.copy(mediaCommand = when (idx) {
+                                1 -> "NEXT"
+                                2 -> "PREVIOUS"
+                                else -> "PLAY_PAUSE"
+                            })
+                        }
+                    }
+                    ActionType.DIAL_SMS -> {
+                        NeonTextField(current.phoneNumber, { current = current.copy(phoneNumber = it) }, "电话号码", KeyboardType.Phone)
+                        NeonMultilineField(current.smsText, { current = current.copy(smsText = it) }, "短信内容（可选）")
+                        Text("短信仅打开预填，不会静默发送。", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                    }
                     else -> Text("此动作无需额外配置", color = c.textTertiary)
                 }
-                if (action.type == ActionType.LAUNCH_APP && current.packageName.isBlank()) {
-                    Text("请先选择一个要启动的 App", color = c.danger, style = MaterialTheme.typography.labelSmall)
+                val missingConfig = when (action.type) {
+                    ActionType.LAUNCH_APP -> current.packageName.isBlank()
+                    ActionType.OPEN_URL, ActionType.HTTP_REQUEST -> current.url.isBlank()
+                    ActionType.DIAL_SMS -> current.phoneNumber.isBlank()
+                    else -> false
+                }
+                if (missingConfig) {
+                    Text(
+                        when (action.type) {
+                            ActionType.LAUNCH_APP -> "请先选择一个要启动的 App"
+                            ActionType.DIAL_SMS -> "请填写电话号码"
+                            else -> "请填写请求 URL"
+                        },
+                        color = c.danger, style = MaterialTheme.typography.labelSmall,
+                    )
+                } else if ((action.type == ActionType.OPEN_URL || action.type == ActionType.HTTP_REQUEST) &&
+                    !current.url.startsWith("http://") && !current.url.startsWith("https://")
+                ) {
+                    Text("建议以 http:// 或 https:// 开头", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                 }
                 OutlinedButton(
                     onClick = {
@@ -715,7 +941,7 @@ fun ActionConfigDialog(action: Action, wakeHoldSeconds: Int, onSave: (Action) ->
                             try { result = CoreActions.runSingleAction(ctx, tested, wakeHoldSeconds) }
                             finally { testing = false }
                         }
-                    }, enabled = !testing && (current.type != ActionType.LAUNCH_APP || current.packageName.isNotBlank()),
+                    }, enabled = !testing && !missingConfig,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(if (testing) "正在试运行…" else "试运行此步") }
                 result?.let { step ->
@@ -727,7 +953,7 @@ fun ActionConfigDialog(action: Action, wakeHoldSeconds: Int, onSave: (Action) ->
                     TextButton(onClick = onDismiss) { Text("取消", color = c.textSecondary) }
                     TextButton(
                         onClick = { onSave(current) },
-                        enabled = !(action.type == ActionType.LAUNCH_APP && current.packageName.isBlank()),
+                        enabled = !missingConfig,
                     ) { Text("确定", color = c.accent, fontWeight = FontWeight.Bold) }
                 }
             }

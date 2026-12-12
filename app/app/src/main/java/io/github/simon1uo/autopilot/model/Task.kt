@@ -46,6 +46,8 @@ data class Task(
     val activeFrom: Long = 0L,
     /* 生效截止 epoch 毫秒；0=不限 */
     val activeUntil: Long = 0L,
+    /* 前置条件，全部满足才执行；旧 JSON 无该字段时默认空 */
+    val conditions: List<Condition> = emptyList(),
 ) {
     val hasAnyDay: Boolean get() = daysOfWeek.any { it }
     val isAlternating: Boolean get() = weekPeriod == WeekPeriod.ALTERNATING

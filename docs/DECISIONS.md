@@ -72,3 +72,10 @@
 | 34 | 升级巡检 | RuleInspector 在 BOOT_COMPLETED/MY_PACKAGE_REPLACED 巡检可靠性设置，待处理项发通知（24h 去重） |
 | 35 | 失败通知直达 | 执行完成通知带 contentIntent，点击进入该任务历史详情 |
 | 36 | 版本 | v0.8.2（versionCode 11） |
+## v0.9.0 能力扩容·核心（2026-12）
+| # | 项目 | 决定 |
+|---|------|------|
+| 37 | 约束条件 | Task.conditions（带默认空）、ConditionEvaluator 求值；不满足整条跳过并记 SKIPPED |
+| 38 | 新动作 | OPEN_URL/HTTP_REQUEST/DND/MEDIA_CONTROL/DIAL_SMS；HTTP 仅 http/https 10s 超时；短信仅打开预填不静默发送 |
+| 39 | 试运行/统计 | 整条试运行不写历史；历史统计与 CSV 导出（SAF） |
+| 40 | 版本 | v0.9.0（versionCode 12） |

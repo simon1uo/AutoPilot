@@ -25,8 +25,8 @@ android {
         applicationId = "io.github.simon1uo.autopilot"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.8.2"
+        versionCode = 12
+        versionName = "0.9.0"
         vectorDrawables { useSupportLibrary = true }
     }
 

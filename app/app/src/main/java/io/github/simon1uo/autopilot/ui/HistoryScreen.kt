@@ -3,6 +3,8 @@ package io.github.simon1uo.autopilot.ui
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -24,10 +27,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simon1uo.autopilot.BuildConfig
 import io.github.simon1uo.autopilot.data.AppLogger
+import io.github.simon1uo.autopilot.data.HistoryStats
 import io.github.simon1uo.autopilot.engine.Permissions
 import io.github.simon1uo.autopilot.model.HistoryEntry
 import io.github.simon1uo.autopilot.model.StepStatus
 import io.github.simon1uo.autopilot.ui.theme.LocalAutoColors
+import java.text.SimpleDateFormat
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +54,24 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
     var logRevision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val logger = remember(ctx) { AppLogger(ctx) }
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val csv = HistoryStats.toCsv(entries)
+                    withContext(Dispatchers.IO) {
+                        ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(csv.toByteArray(Charsets.UTF_8))
+                        } ?: error("无法写入所选文件")
+                    }
+                    vm.message("已导出执行记录 CSV")
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    vm.message("导出 CSV 失败：${e.localizedMessage ?: "无法写入"}")
+                }
+            }
+        }
+    }
     val recordsState = androidx.compose.foundation.lazy.rememberLazyListState()
     val logsState = androidx.compose.foundation.lazy.rememberLazyListState()
     val logLines by produceState<List<String>?>(null, pane, logRevision) {
@@ -73,6 +97,7 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
             verticalAlignment = Alignment.CenterVertically) {
             Text("日志", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             if (pane == 0 && entries.isNotEmpty()) {
+                TextButton(onClick = { csvLauncher.launch(csvFileName()) }) { Text("导出 CSV") }
                 TextButton(onClick = { clear = true }) { Text("清空记录", color = colors.danger) }
             }
             if (pane == 1) {
@@ -107,9 +132,13 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
                 }
                 matchesTask && matchesQuery && matchesResult
             }
+            HistoryStatsSummary(
+                HistoryStats.summarize(entries),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp),
+            )
             if (filtered.isEmpty()) LogEmptyState(if (entries.isEmpty()) "执行任务后，结果会显示在这里" else "没有匹配的执行记录")
             else LazyColumn(
-                Modifier.fillMaxSize(), state = recordsState, contentPadding = PaddingValues(16.dp),
+                Modifier.weight(1f).fillMaxWidth(), state = recordsState, contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(filtered.size) { index ->
@@ -170,6 +199,42 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
         },
     )
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HistoryStatsSummary(stats: HistoryStats.Stats, modifier: Modifier = Modifier) {
+    val c = LocalAutoColors.current
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.card).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StatValue("总数", stats.total.toString(), c.textPrimary)
+            StatValue("成功", stats.success.toString(), statusColor(StepStatus.SUCCESS))
+            StatValue("受限", stats.restricted.toString(), statusColor(StepStatus.RESTRICTED))
+            StatValue("失败", stats.failed.toString(), c.danger)
+            StatValue("成功率", formatPercent(stats.successRate), c.textPrimary)
+            StatValue("平均漂移", stats.avgDriftMs?.let { "$it ms" } ?: "-", c.textSecondary)
+        }
+    }
+}
+
+@Composable
+private fun StatValue(label: String, value: String, valueColor: Color) {
+    val c = LocalAutoColors.current
+    Column {
+        Text(label, color = c.textSecondary, style = MaterialTheme.typography.labelSmall)
+        Text(value, color = valueColor, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private fun formatPercent(rate: Double): String = String.format(Locale.US, "%.1f%%", rate * 100)
+
+private fun csvFileName(): String =
+    "autopilot-history-${SimpleDateFormat("yyyyMMdd", Locale.US).format(System.currentTimeMillis())}.csv"
 
 @Composable
 private fun LogEmptyState(text: String) {
