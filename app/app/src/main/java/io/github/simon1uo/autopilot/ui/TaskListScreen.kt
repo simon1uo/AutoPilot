@@ -1,5 +1,7 @@
 package io.github.simon1uo.autopilot.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,12 +23,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simon1uo.autopilot.engine.Permissions
 import io.github.simon1uo.autopilot.engine.ReliabilityAdvisor
 import io.github.simon1uo.autopilot.data.RuntimeStateRepository
 import io.github.simon1uo.autopilot.data.SettingsStore
+import io.github.simon1uo.autopilot.data.TaskRecipe
 import io.github.simon1uo.autopilot.model.Action
 import io.github.simon1uo.autopilot.model.HistoryEntry
 import io.github.simon1uo.autopilot.model.StepStatus
@@ -67,6 +72,23 @@ fun TaskListScreen(
         onPauseOrDispose {}
     }
     val scope = rememberCoroutineScope()
+
+    // 分享配方：点击「分享配方」后暂存任务，交由系统文件选择器写出 JSON
+    var recipeTask by remember { mutableStateOf<Task?>(null) }
+    val recipeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let { u ->
+            recipeTask?.let { t ->
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            ctx.contentResolver.openOutputStream(u)?.use { os -> os.write(TaskRecipe.encode(t).toByteArray()) }
+                        }
+                    }
+                }
+            }
+        }
+        recipeTask = null
+    }
 
     val filtered = remember(tasks, query, showOnlyEnabled, selectedTag) {
         tasks.filter { t ->
@@ -240,6 +262,7 @@ fun TaskListScreen(
                                 onTrigger = { vm.triggerNow(task) },
                                 onDelete = { vm.deleteMany(setOf(task.id)) },
                                 onClone = { vm.clone(task) },
+                                onShareRecipe = { recipeTask = task; recipeLauncher.launch("autopilot-recipe-" + task.name + ".json") },
                                 leak = leaks[task.id],
                                 onShowLeak = { leakDialog = leaks[task.id] },
                             )
@@ -269,6 +292,9 @@ fun TaskListScreen(
                     val templates = listOf(
                         Triple("定时亮屏开 App", "点亮屏幕后启动指定 App", listOf(Action.wake(), Action.launch(""))),
                         Triple("定时音量提醒", "设置媒体音量并发送通知", listOf(Action.volume(), Action.notify())),
+                        Triple("睡前勿扰", "开启勿扰并调低音量", listOf(Action.dnd(true), Action.volume(20))),
+                        Triple("上班连WiFi提醒", "发送一条通知", listOf(Action.notify("已连接办公 WiFi"))),
+                        Triple("工作日闹钟", "唤醒屏幕并打开 App", listOf(Action.wake(), Action.launch(""))),
                         Triple("空白任务", "从空动作序列开始", emptyList()),
                     )
                     templates.forEach { (title, description, actions) ->
@@ -387,6 +413,7 @@ fun TaskCard(
     task: Task, latest: HistoryEntry?, running: Boolean, onHistory: () -> Unit, nextText: String, selectionMode: Boolean, selected: Boolean,
     onToggleSelect: () -> Unit, onToggle: () -> Unit, onClick: () -> Unit,
     onTrigger: () -> Unit, onDelete: () -> Unit, onClone: () -> Unit,
+    onShareRecipe: () -> Unit = {},
     leak: RuntimeStateRepository.Leak? = null, onShowLeak: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -470,6 +497,7 @@ fun TaskCard(
                     IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "更多操作", tint = c.textSecondary) }
                     DropdownMenu(menuOpen, { menuOpen = false }) {
                         DropdownMenuItem(text = { Text("查看任务日志") }, onClick = { menuOpen = false; onHistory() })
+                        DropdownMenuItem(text = { Text("分享配方") }, onClick = { menuOpen = false; onShareRecipe() })
                         DropdownMenuItem(text = { Text("删除任务", color = c.danger) }, onClick = { menuOpen = false; onDelete() })
                     }
                 }

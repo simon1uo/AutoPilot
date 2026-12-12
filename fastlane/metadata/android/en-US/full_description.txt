@@ -1,0 +1,7 @@
+AutoPilot is an Android automation tool that runs entirely on your device — no account, no subscription, no cloud dependency.
+
+- Local & subscription-free: all tasks and data stay on your device and are never uploaded.
+- Timed and event triggers: daily fixed times, interval loops, random time windows, and event triggers such as battery level.
+- Action sequences: arrange wake screen, launch app, tap, wait and more in order so one task completes a whole flow.
+- Reliability self-check: a pre-restore health check flags missing target apps and key permissions to reduce unattended failures.
+- Backup & export: export local backups in one tap to share or restore, making configuration migration safer.

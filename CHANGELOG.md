@@ -5,6 +5,15 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-12
+
+### Added
+- 可分享配方：新增 `data/TaskRecipe`（单任务配方 JSON，含 schemaVersion，兼容导入），任务「更多操作」新增「分享配方」（SAF 导出）。
+- 模板库扩充：新增睡前勿扰 / 上班连 WiFi 提醒 / 工作日闹钟等模板。
+- 备份格式定稿：导出封装 schemaVersion=v1；恢复体检新增「一次性任务已过期」检查。
+- i18n 基础：`res/values-en` 资源与 `data/TimeFormat`（Locale 感知日期时间格式化）；完整英文界面抽取持续跟进。
+- fastlane / F-Droid 元数据（中英描述与变更日志）。
+
 ## [0.9.2] - 2026-12-12
 
 ### Added

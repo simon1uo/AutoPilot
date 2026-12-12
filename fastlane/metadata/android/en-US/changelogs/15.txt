@@ -1,0 +1,5 @@
+v0.10.0
+- Shareable automation recipes for easy sharing and reuse
+- Expanded template library
+- Finalized backup format for more stable export/restore
+- i18n foundation: locale-aware date formatting and initial English resources

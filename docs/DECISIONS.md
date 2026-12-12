@@ -94,3 +94,16 @@
 | 47 | HTTP 集成 | webhook /api/hook/{token}/{id}（路径 token 校验）、单任务 GET、OpenAPI |
 | 48 | QS 磁贴 | QuickTileService 触发 SettingsStore.tileTaskId；AppWidget 列入 backlog |
 | 49 | 版本 | v0.9.2（versionCode 14） |
+## v0.10.0 数据迁移 + 国际化（2026-12）
+| # | 项目 | 决定 |
+|---|------|------|
+| 50 | 可分享配方 | data/TaskRecipe 单任务 JSON（schemaVersion，tasks 数组，兼容导入） |
+| 51 | 模板库 | 扩充内置模板 |
+| 52 | 备份定稿 | 导出封装 schemaVersion=v1；恢复体检增「一次性过期」检查 |
+| 53 | i18n | values-en 资源 + TimeFormat（Locale 感知日期）；完整英文 UI 抽取列为后续（backlog） |
+| 54 | 元数据 | fastlane/F-Droid 中英描述与变更日志 |
+| 55 | 版本 | v0.10.0（versionCode 15） |
+
+### backlog
+- 完整英文界面字符串抽取（Compose 硬编码文案迁移到 strings.xml 并按 Locale 切换）。
+- 桌面小组件 AppWidget。

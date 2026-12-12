@@ -104,6 +104,12 @@ class BackupManager(private val filesDir: File) {
         if (!readiness.canScheduleExact) issues.add("精确闹钟未授权")
         if (!readiness.ignoringBatteryOpt) issues.add("电池优化白名单未开启")
         if (!readiness.canPostNotifications) issues.add("通知权限未开启")
+        val now = System.currentTimeMillis()
+        for (task in tasks) {
+            if (task.onceAt > 0 && task.onceAt < now) {
+                issues.add("${task.name} 是一次性任务且已过期")
+            }
+        }
         return issues
     }
 }

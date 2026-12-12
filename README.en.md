@@ -70,6 +70,8 @@ All data stays on your device — no upload, no tracking, no ads (see the [Priva
 - Reliability self-check: summarizes checkable items (exact alarm / notifications / battery whitelist / overlay) and gives brand-specific text paths and deep links for OEM-private permissions such as auto-start / background pop-up (undetectable ones marked "needs manual check"); auto-inspects after upgrade/reboot and shows a downgrade hint
 - Data management: JSON import / export, export to file (SAF), on-device auto backup with restore health check, clear all
 - Task variables & tags: per-task key-value variables (referenced as `{var:key}` in notification text; HTTP requests can write them) and tags, filterable in the list
+- Templates & shareable recipes: more built-in templates; export a single task as a recipe JSON to share, import to restore
+- Localization foundation: en resources and locale-aware date/time formatting (full English UI in progress)
 - On-device auto backup: backs up on task change or first open of the day (keeps latest 10), pre-restore check for missing apps / permissions
 - Multi-theme: dark / pure-black AMOLED / light / follow system (Material 3)
 - Update check: compares against the latest GitHub release, auto-check on launch + manual check (the `direct` flavor supports in-app self-update)
