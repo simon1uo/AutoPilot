@@ -384,8 +384,12 @@ fun TaskCard(
                     else if (task.intervalMinutes > 0) task.timeText else "${task.timeText} · ${task.periodText()}",
                     color = c.accent, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium,
                 )
+                val nowMs = System.currentTimeMillis()
                 Text(
                     when {
+                        task.pausedUntil > nowMs -> "已暂停至 " + formatTimestamp(task.pausedUntil, "MM-dd")
+                        task.activeUntil > 0 && nowMs > task.activeUntil -> "已过期"
+                        task.activeFrom > 0 && nowMs < task.activeFrom -> "未到生效日"
                         onceCompleted -> "已完成"
                         task.enabled -> "下次 $nextText"
                         else -> "已停用"

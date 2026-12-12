@@ -24,15 +24,20 @@ import io.github.simon1uo.autopilot.ui.theme.ThemeState
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_OPEN_HISTORY_TASK_ID = "open_history_task_id"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 应用在前台时启动内嵌 HTTP 控制服务（后台启动会被系统拒绝）
         runCatching { if (SettingsStore(this).httpAutoStart) io.github.simon1uo.autopilot.control.HttpServerService.start(this) }
         ThemeState.init(this)
+        val openTask = intent?.getLongExtra(EXTRA_OPEN_HISTORY_TASK_ID, 0L)?.takeIf { it > 0 }
         setContent {
             AutoPilotTheme(mode = ThemeState.mode) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    AutoPilotNav()
+                    AutoPilotNav(initialHistoryTaskId = openTask)
                     StartupUpdateCheck()
                 }
             }

@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
@@ -16,6 +17,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
+import io.github.simon1uo.autopilot.MainActivity
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.HistoryRepository
 import io.github.simon1uo.autopilot.data.SettingsStore
@@ -128,7 +130,7 @@ object CoreActions {
         }
         val settings = SettingsStore(ctx)
         if (settings.notifyOnTaskRun) {
-            runCatching { notify(ctx, Template.render("任务「${task.name}」$message", Template.varsFrom(ctx, task)), runNotification = true, sound = settings.notifySound) }
+            runCatching { notify(ctx, Template.render("任务「${task.name}」$message", Template.varsFrom(ctx, task)), runNotification = true, sound = settings.notifySound, taskId = task.id) }
                 .onFailure { logger.warn(TAG, "Task completion notification failed: ${it.message}") }
         }
         entry
@@ -172,7 +174,7 @@ object CoreActions {
                     notifications.getNotificationChannel("autopilot_task")?.importance == NotificationManager.IMPORTANCE_NONE
                 )
                     return ActionResult(StepStatus.RESTRICTED, "系统已关闭应用通知")
-                notify(ctx, Template.render(action.message, Template.varsFrom(ctx, task ?: Task(name = ""))))
+                notify(ctx, Template.render(action.message, Template.varsFrom(ctx, task ?: Task(name = ""))), taskId = task?.id)
             }
             ActionType.BEEP_VIBRATE -> {
                 @Suppress("DEPRECATION")
@@ -247,7 +249,7 @@ object CoreActions {
             else ActionResult(StepStatus.RESTRICTED, "系统拒绝蓝牙切换请求，Android 13+ 限制应用切换蓝牙")
     }
 
-    private fun notify(ctx: Context, message: String, runNotification: Boolean = false, sound: Boolean = true) {
+    private fun notify(ctx: Context, message: String, runNotification: Boolean = false, sound: Boolean = true, taskId: Long? = null) {
         val notifications = ctx.getSystemService(NotificationManager::class.java)
         val channelId = if (runNotification) "autopilot_run" else "autopilot_task"
         if (notifications.getNotificationChannel(channelId) == null) {
@@ -256,8 +258,16 @@ object CoreActions {
             if (!sound) channel.setSound(null, null)
             notifications.createNotificationChannel(channel)
         }
+        val contentIntent = PendingIntent.getActivity(
+            ctx, taskId?.toInt() ?: 0,
+            Intent(ctx, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_OPEN_HISTORY_TASK_ID, taskId ?: 0L)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
         notifications.notify(System.currentTimeMillis().toInt(), Notification.Builder(ctx, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("AutoPilot").setContentText(message).setAutoCancel(true).build())
+            .setContentTitle("AutoPilot").setContentText(message)
+            .setContentIntent(contentIntent).setAutoCancel(true).build())
     }
 }

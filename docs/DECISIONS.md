@@ -65,3 +65,10 @@
 | 30 | 自动备份 | BackupManager 以导出封装写 filesDir/backups/，任务变更或每日首次打开触发，保留最近 10 份滚动删除 |
 | 31 | 恢复体检 | 恢复前检测任务数、目标 App 是否安装、缺失权限项，恢复后逐条提示；备份仅本机不外传 |
 | 32 | 版本 | v0.8.1（versionCode 10） |
+## v0.8.2 可靠性补强（2026-12）
+| # | 项目 | 决定 |
+|---|------|------|
+| 33 | 生效窗口/暂停 | Task 增 activeFrom/activeUntil/pausedUntil；暂停期与窗口外不触发，恢复后按原规则继续 |
+| 34 | 升级巡检 | RuleInspector 在 BOOT_COMPLETED/MY_PACKAGE_REPLACED 巡检可靠性设置，待处理项发通知（24h 去重） |
+| 35 | 失败通知直达 | 执行完成通知带 contentIntent，点击进入该任务历史详情 |
+| 36 | 版本 | v0.8.2（versionCode 11） |

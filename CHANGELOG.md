@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-12
+
+### Added
+- 任务级生效窗口与临时暂停：`Task.activeFrom/activeUntil/pausedUntil`，Scheduler 在暂停期与生效窗口外不触发，恢复后按原规则继续；编辑页「生效与暂停」区块可设起止日期与暂停到某日，列表显示「已暂停/已过期/未到生效日」。
+- 升级/ROM 变更巡检与降级提示：新增 `engine/RuleInspector`，开机完成与应用升级（BOOT_COMPLETED / MY_PACKAGE_REPLACED）后巡检可靠性设置，发现待处理项则发通知提醒（24 小时去重）。
+- 失败通知直达：任务执行完成通知带点击跳转，点击进入该次执行详情（历史）。
+
 ## [0.8.1] - 2026-12-12
 
 ### Added

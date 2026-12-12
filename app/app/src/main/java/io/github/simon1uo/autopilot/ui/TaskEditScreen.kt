@@ -107,6 +107,18 @@ fun TaskEditScreen(
     var endHour by rememberSaveable { mutableIntStateOf(initial.windowEndHour) }
     var endMinute by rememberSaveable { mutableIntStateOf(initial.windowEndMinute) }
     var showEndPicker by remember { mutableStateOf(false) }
+    var activeFromEpochDay by rememberSaveable {
+        mutableLongStateOf(if (initial.activeFrom > 0) Instant.ofEpochMilli(initial.activeFrom).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() else 0L)
+    }
+    var activeUntilEpochDay by rememberSaveable {
+        mutableLongStateOf(if (initial.activeUntil > 0) Instant.ofEpochMilli(initial.activeUntil).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() else 0L)
+    }
+    var pausedUntilEpochDay by rememberSaveable {
+        mutableLongStateOf(if (initial.pausedUntil > 0) Instant.ofEpochMilli(initial.pausedUntil).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() else 0L)
+    }
+    var showActiveFromPicker by remember { mutableStateOf(false) }
+    var showActiveUntilPicker by remember { mutableStateOf(false) }
+    var showPausedUntilPicker by remember { mutableStateOf(false) }
     var showDiscard by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var validation by remember { mutableStateOf<String?>(null) }
@@ -123,6 +135,12 @@ fun TaskEditScreen(
     val onceAtMillis = if (onceMode)
         LocalDate.ofEpochDay(onceEpochDay).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     else 0L
+    val editZone = ZoneId.systemDefault()
+    val activeFromMillis = if (activeFromEpochDay > 0) LocalDate.ofEpochDay(activeFromEpochDay).atStartOfDay(editZone).toInstant().toEpochMilli() else 0L
+    val activeUntilMillis = if (activeUntilEpochDay > 0)
+        LocalDate.ofEpochDay(activeUntilEpochDay).atTime(23, 59, 59, 999_000_000).atZone(editZone).toInstant().toEpochMilli() else 0L
+    val pausedUntilMillis = if (pausedUntilEpochDay > 0)
+        LocalDate.ofEpochDay(pausedUntilEpochDay).atTime(23, 59, 59, 999_000_000).atZone(editZone).toInstant().toEpochMilli() else 0L
     val draft = initial.copy(
         name = name, hour = hour, minute = minute, daysOfWeek = days, intervalMinutes = interval, onceAt = onceAtMillis,
         actions = items.toActions(), retryCount = retryCount, continueOnError = continueOnError,
@@ -132,6 +150,9 @@ fun TaskEditScreen(
         randomWindow = randomWindow,
         windowEndHour = endHour,
         windowEndMinute = endMinute,
+        pausedUntil = pausedUntilMillis,
+        activeFrom = activeFromMillis,
+        activeUntil = activeUntilMillis,
     )
 
     fun requestBack() {
@@ -145,6 +166,8 @@ fun TaskEditScreen(
         val bad = items.firstOrNull { it.action.type == ActionType.LAUNCH_APP && it.action.packageName.isBlank() }
         val windowSpan = ((endHour * 60 + endMinute) - (hour * 60 + minute)).let { if (it < 0) it + 24 * 60 else it }
         validation = when {
+            activeFromMillis > 0 && activeUntilMillis > 0 && activeUntilMillis < activeFromMillis -> "生效截止不能早于起始"
+            pausedUntilMillis > 0 && pausedUntilMillis <= System.currentTimeMillis() -> "临时暂停时间必须在未来"
             onceMode && onceAtMillis <= System.currentTimeMillis() -> "一次性触发时间必须在未来"
             intervalMode && interval <= 0 -> "请输入大于 0 的间隔分钟数"
             !intervalMode && !onceMode && randomWindow && windowSpan == 0 -> "随机区间的开始与结束时间不能相同"
@@ -344,6 +367,40 @@ fun TaskEditScreen(
                 }
 
                 item {
+                    Spacer(Modifier.height(10.dp))
+                    FieldLabel("生效与暂停")
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { showActiveFromPicker = true }, shape = RoundedCornerShape(14.dp)) {
+                                Icon(Icons.Outlined.CalendarMonth, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (activeFromEpochDay > 0) "起始 " + LocalDate.ofEpochDay(activeFromEpochDay) else "生效起始：不限", fontWeight = FontWeight.Bold)
+                            }
+                            if (activeFromEpochDay > 0) TextButton(onClick = { activeFromEpochDay = 0L; validation = null }) { Text("清除", color = c.textSecondary) }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { showActiveUntilPicker = true }, shape = RoundedCornerShape(14.dp)) {
+                                Icon(Icons.Outlined.CalendarMonth, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (activeUntilEpochDay > 0) "截止 " + LocalDate.ofEpochDay(activeUntilEpochDay) else "生效截止：不限", fontWeight = FontWeight.Bold)
+                            }
+                            if (activeUntilEpochDay > 0) TextButton(onClick = { activeUntilEpochDay = 0L; validation = null }) { Text("清除", color = c.textSecondary) }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { showPausedUntilPicker = true }, shape = RoundedCornerShape(14.dp)) {
+                                Icon(Icons.Outlined.Schedule, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (pausedUntilEpochDay > 0) "暂停至 " + LocalDate.ofEpochDay(pausedUntilEpochDay) else "临时暂停：未设置", fontWeight = FontWeight.Bold)
+                            }
+                            if (pausedUntilEpochDay > 0) TextButton(onClick = { pausedUntilEpochDay = 0L; validation = null }) { Text("清除暂停", color = c.textSecondary) }
+                        }
+                        Text("仅在生效区间内触发；临时暂停到此日结束前不再触发。", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+
+                item {
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FieldLabel("动作序列")
@@ -444,6 +501,21 @@ fun TaskEditScreen(
         initialEpochDay = onceEpochDay,
         onConfirm = { day -> onceEpochDay = day; showDatePicker = false; validation = null },
         onDismiss = { showDatePicker = false },
+    )
+    if (showActiveFromPicker) OnceDatePickerDialog(
+        initialEpochDay = if (activeFromEpochDay > 0) activeFromEpochDay else LocalDate.now().toEpochDay(),
+        onConfirm = { day -> activeFromEpochDay = day; showActiveFromPicker = false; validation = null },
+        onDismiss = { showActiveFromPicker = false },
+    )
+    if (showActiveUntilPicker) OnceDatePickerDialog(
+        initialEpochDay = if (activeUntilEpochDay > 0) activeUntilEpochDay else LocalDate.now().toEpochDay(),
+        onConfirm = { day -> activeUntilEpochDay = day; showActiveUntilPicker = false; validation = null },
+        onDismiss = { showActiveUntilPicker = false },
+    )
+    if (showPausedUntilPicker) OnceDatePickerDialog(
+        initialEpochDay = if (pausedUntilEpochDay > 0) pausedUntilEpochDay else LocalDate.now().toEpochDay(),
+        onConfirm = { day -> pausedUntilEpochDay = day; showPausedUntilPicker = false; validation = null },
+        onDismiss = { showPausedUntilPicker = false },
     )
     if (showAddSheet) AddActionSheet(
         onPick = { type -> addAction(type); showAddSheet = false },

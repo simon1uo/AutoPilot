@@ -55,4 +55,14 @@ class SettingsStore(ctx: Context) {
     var autoBackup: Boolean
         get() = sp.getBoolean("auto_backup", true)
         set(v) = sp.edit().putBoolean("auto_backup", v).apply()
+
+    /** 上次可靠性巡检通知时间（毫秒），0 表示从未通知。 */
+    var lastInspectAt: Long
+        get() = sp.getLong("last_inspect_at", 0L)
+        set(v) = sp.edit().putLong("last_inspect_at", v).apply()
+
+    /** 上次巡检发现需处理的项数。 */
+    var lastInspectNeed: Int
+        get() = sp.getInt("last_inspect_need", 0)
+        set(v) = sp.edit().putInt("last_inspect_need", v).apply()
 }

@@ -40,6 +40,12 @@ data class Task(
     val intervalAnchorMillis: Long = 0L,
     /* 一次性触发时刻（epoch 毫秒）；0 表示非一次性 */
     val onceAt: Long = 0L,
+    /* 临时暂停到该 epoch 毫秒；0=未暂停 */
+    val pausedUntil: Long = 0L,
+    /* 生效起始 epoch 毫秒；0=不限 */
+    val activeFrom: Long = 0L,
+    /* 生效截止 epoch 毫秒；0=不限 */
+    val activeUntil: Long = 0L,
 ) {
     val hasAnyDay: Boolean get() = daysOfWeek.any { it }
     val isAlternating: Boolean get() = weekPeriod == WeekPeriod.ALTERNATING

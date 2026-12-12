@@ -25,15 +25,15 @@ import kotlinx.serialization.json.Json
 private enum class Screen { TASKS, HISTORY, SETTINGS, EDIT, PRIVACY, LICENSES }
 
 @Composable
-fun AutoPilotNav(vm: TaskViewModel = viewModel()) {
+fun AutoPilotNav(vm: TaskViewModel = viewModel(), initialHistoryTaskId: Long? = null) {
     val colors = LocalAutoColors.current
-    var screen by rememberSaveable { mutableStateOf(Screen.TASKS) }
+    var screen by rememberSaveable { mutableStateOf(if (initialHistoryTaskId != null) Screen.HISTORY else Screen.TASKS) }
     var editSession by rememberSaveable { mutableIntStateOf(0) }
     var editingJson by rememberSaveable { mutableStateOf<String?>(null) }
     val editing = remember(editingJson) { editingJson?.let { Json.decodeFromString<Task>(it) } }
     var creating by rememberSaveable { mutableStateOf(false) }
-    var taskFilter by rememberSaveable { mutableStateOf<Long?>(null) }
-    var filterRequest by rememberSaveable { mutableIntStateOf(0) }
+    var taskFilter by rememberSaveable { mutableStateOf<Long?>(initialHistoryTaskId) }
+    var filterRequest by rememberSaveable { mutableIntStateOf(if (initialHistoryTaskId != null) 1 else 0) }
     val stateHolder = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
 

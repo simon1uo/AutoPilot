@@ -174,6 +174,54 @@ class SchedulerTest {
         assertEquals(LocalDate.of(2027, 1, 4), Instant.ofEpochMilli(got).atZone(ZoneId.systemDefault()).toLocalDate())
     }
 
+    @Test
+    fun pausedFutureSkipsToNextDay() {
+        // daily 7:30，now 当日 06:00，暂停到当日 10:00 -> 触发应为次日 7:30（晚于 pausedUntil）。
+        val pausedUntil = time(7, 10, 0)
+        val task = daily.copy(pausedUntil = pausedUntil)
+        val got = Scheduler.computeNextTriggerMillis(task, time(7, 6, 0))!!
+        assertEquals(time(8, 7, 30), got)
+        assertTrue("got=$got should be > pausedUntil=$pausedUntil", got > pausedUntil)
+    }
+
+    @Test
+    fun activeUntilInPastReturnsNull() {
+        val task = daily.copy(activeUntil = time(6, 12, 0))
+        assertNull(Scheduler.computeNextTriggerMillis(task, time(7, 6, 0)))
+    }
+
+    @Test
+    fun activeFromInFutureDefersTrigger() {
+        val activeFrom = time(9, 7, 30)
+        val task = daily.copy(activeFrom = activeFrom)
+        val got = Scheduler.computeNextTriggerMillis(task, time(7, 6, 0))!!
+        assertEquals(activeFrom, got)
+        assertTrue("got=$got should be >= activeFrom=$activeFrom", got >= activeFrom)
+    }
+
+    @Test
+    fun onceWithinPauseReturnsNull() {
+        // onceAt 落在暂停期内（onceAt < pausedUntil）-> 不再触发。
+        val task = Task(onceAt = time(7, 9, 0), pausedUntil = time(7, 10, 0))
+        assertNull(Scheduler.computeNextTriggerMillis(task, time(7, 6, 0)))
+    }
+
+    @Test
+    fun intervalAfterPauseStaysAligned() {
+        val anchor = time(7, 7, 0)
+        val intervalMs = 15 * 60_000L
+        val pausedUntil = time(7, 7, 20)
+        val task = Task(hour = 7, minute = 0, intervalMinutes = 15, intervalAnchorMillis = anchor,
+            daysOfWeek = List(7) { false }, pausedUntil = pausedUntil)
+        val now = time(7, 7, 0)
+        val got = Scheduler.computeNextTriggerMillis(task, now)!!
+        // 仍落在 anchor + n*interval 上，且不早于 pausedUntil / now。
+        assertEquals(0L, (got - anchor) % intervalMs)
+        assertTrue("got=$got should be >= pausedUntil=$pausedUntil", got >= pausedUntil)
+        assertTrue("got=$got should be > now=$now", got > now)
+        assertEquals(anchor + 2 * intervalMs, got)
+    }
+
     private fun time(day: Int, hour: Int, minute: Int = 0): Long =
         LocalDateTime.of(2026, 12, day, hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 }

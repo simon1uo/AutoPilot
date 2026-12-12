@@ -96,15 +96,25 @@ object Scheduler {
     fun nextTriggerMillis(task: Task): Long? = computeNextTriggerMillis(task, System.currentTimeMillis())
 
     fun computeNextTriggerMillis(task: Task, nowMillis: Long): Long? {
-        // 一次性任务：仅在未来触发一次，过期即不再触发。
-        if (task.onceAt > 0) return if (task.onceAt > nowMillis) task.onceAt else null
+        // 受临时暂停影响：最早可触发时刻至少晚于 now 与 pausedUntil。
+        val floor = maxOf(nowMillis, task.pausedUntil)
+        // 一次性任务：仅在未来触发一次，过期/暂停/超出生效窗口即不再触发。
+        if (task.onceAt > 0) {
+            return if (task.onceAt > floor &&
+                (task.activeFrom <= 0 || task.onceAt >= task.activeFrom) &&
+                (task.activeUntil <= 0 || task.onceAt <= task.activeUntil)
+            ) task.onceAt else null
+        }
         // 间隔循环：绝对对齐到 anchor（无累计漂移），每次落在 anchor + n*interval 上。
         if (task.intervalMinutes > 0) {
             val intervalMs = task.intervalMinutes * 60_000L
             val anchor = if (task.intervalAnchorMillis > 0) task.intervalAnchorMillis else task.id
-            if (nowMillis < anchor) return anchor
-            val k = Math.floorDiv(nowMillis - anchor, intervalMs) + 1
-            return anchor + k * intervalMs
+            val from = maxOf(floor, task.activeFrom)
+            val candidate = if (from < anchor) anchor else {
+                val k = Math.floorDiv(from - anchor, intervalMs) + 1
+                anchor + k * intervalMs
+            }
+            return if (task.activeUntil > 0 && candidate > task.activeUntil) null else candidate
         }
         if (task.hour !in 0..23 || task.minute !in 0..59) return null
         if (task.randomWindow) {
@@ -118,7 +128,11 @@ object Scheduler {
             val date = today.plusDays(offset)
             if (!isAllowedDay(task, date)) continue
             val candidate = triggerInstantOn(task, date, zone)
-            if (candidate > nowMillis) return candidate
+            if (candidate <= nowMillis) continue
+            if (task.activeFrom > 0 && candidate < task.activeFrom) continue
+            if (task.pausedUntil > nowMillis && candidate <= task.pausedUntil) continue
+            if (task.activeUntil > 0 && candidate > task.activeUntil) return null
+            return candidate
         }
         return null
     }

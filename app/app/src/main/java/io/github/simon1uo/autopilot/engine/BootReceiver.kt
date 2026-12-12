@@ -23,5 +23,8 @@ class BootReceiver : BroadcastReceiver() {
         } catch (e: RuntimeException) {
             logger.error("BootReceiver", "Recovery failed after $action: ${e.message}")
         }
+        if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            runCatching { RuleInspector.notifyIfNeeded(ctx) }
+        }
     }
 }

@@ -46,6 +46,7 @@ All data stays on your device — no upload, no tracking, no ads (see the [Priva
 - Chinese workdays: bundled 2025–2027 statutory holiday / make-up workday data; holidays skipped, make-up workdays run as normal, uncovered years fall back to weekdays
 - Random time window: pick an execution time within a minute-level `start–end` window, deterministically per task + date (cross-midnight supported)
 - One-shot schedule: fire once at a chosen date-time, then auto-disable
+- Task-level active window & temporary pause: set an active date range or pause until a date; no triggers while paused/out of window
 - Exact-alarm wake-up that pierces Doze; restores all tasks on boot
 
 **Action sequences**
@@ -58,11 +59,12 @@ All data stays on your device — no upload, no tracking, no ads (see the [Priva
 - Structured execution history: trigger source, schedule drift, device environment and per-step results, backward compatible with the old format
 - Rolling diagnostic log, copyable and shareable
 - "Why didn't it run last time" diagnosis: records planned/fired/result; on app open flags likely missed runs with possible causes (undetectable while app isn't running; review-only, not a real-time watchdog)
+- Failure notification tap-through: tapping the task-run notification opens that execution's details
 
 **Interaction & settings**
 - Task list: readiness hints, templates, running-now and latest result, search, enabled-only filter, pull-to-refresh
 - Batch multi-select (enable / disable / delete), task clone, undo delete
-- Reliability self-check: summarizes checkable items (exact alarm / notifications / battery whitelist / overlay) and gives brand-specific text paths and deep links for OEM-private permissions such as auto-start / background pop-up (undetectable ones marked "needs manual check")
+- Reliability self-check: summarizes checkable items (exact alarm / notifications / battery whitelist / overlay) and gives brand-specific text paths and deep links for OEM-private permissions such as auto-start / background pop-up (undetectable ones marked "needs manual check"); auto-inspects after upgrade/reboot and shows a downgrade hint
 - Data management: JSON import / export, export to file (SAF), on-device auto backup with restore health check, clear all
 - On-device auto backup: backs up on task change or first open of the day (keeps latest 10), pre-restore check for missing apps / permissions
 - Multi-theme: dark / pure-black AMOLED / light / follow system (Material 3)
