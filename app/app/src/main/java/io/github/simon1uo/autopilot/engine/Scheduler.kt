@@ -136,6 +136,7 @@ object Scheduler {
             val dow = date.dayOfWeek.value // 1=周一 .. 7=周日
             if (isBigWeek(task.bigWeekAnchorEpochDay, date.toEpochDay())) dow in 1..6 else dow in 1..5
         }
+        WeekPeriod.CN_WORKDAY -> HolidayCalendar.isWorkday(date)
     }
 
     /** 以 anchor 所在周为「大周」，逐周交替；判断 date 所在周是否为大周。 */

@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import io.github.simon1uo.autopilot.engine.CoreActions
 import io.github.simon1uo.autopilot.engine.Scheduler
+import io.github.simon1uo.autopilot.engine.HolidayCalendar
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -89,7 +90,7 @@ fun TaskEditScreen(
     var retryCount by rememberSaveable { mutableIntStateOf(initial.retryCount) }
     var continueOnError by rememberSaveable { mutableStateOf(initial.continueOnError) }
     var wakeHold by rememberSaveable { mutableIntStateOf(initial.wakeHoldSeconds) }
-    var alternating by rememberSaveable { mutableStateOf(initial.weekPeriod == WeekPeriod.ALTERNATING) }
+    var periodIndex by rememberSaveable { mutableIntStateOf(initial.weekPeriod.ordinal.coerceIn(0, 2)) }
     var anchorEpochDay by rememberSaveable { mutableStateOf(initial.bigWeekAnchorEpochDay) }
     var randomWindow by rememberSaveable { mutableStateOf(initial.randomWindow) }
     var endHour by rememberSaveable { mutableIntStateOf(initial.windowEndHour) }
@@ -111,7 +112,7 @@ fun TaskEditScreen(
         name = name, hour = hour, minute = minute, daysOfWeek = days, intervalMinutes = interval,
         actions = items.toActions(), retryCount = retryCount, continueOnError = continueOnError,
         wakeHoldSeconds = wakeHold,
-        weekPeriod = if (alternating) WeekPeriod.ALTERNATING else WeekPeriod.WEEKLY,
+        weekPeriod = WeekPeriod.entries.getOrElse(periodIndex) { WeekPeriod.WEEKLY },
         bigWeekAnchorEpochDay = anchorEpochDay,
         randomWindow = randomWindow,
         windowEndHour = endHour,
@@ -131,7 +132,7 @@ fun TaskEditScreen(
         validation = when {
             intervalMode && interval <= 0 -> "请输入大于 0 的间隔分钟数"
             !intervalMode && randomWindow && windowSpan == 0 -> "随机区间的开始与结束时间不能相同"
-            !intervalMode && !alternating && days.none { it } -> "固定时间模式至少选择一天"
+            !intervalMode && periodIndex == 0 && days.none { it } -> "固定时间模式至少选择一天"
             items.isEmpty() -> "请至少添加一个动作"
             bad != null -> "请为启动 App 动作选择目标"
             else -> null
@@ -244,41 +245,54 @@ fun TaskEditScreen(
                     }
                     item {
                         FieldLabel("循环周期")
-                        Segments(listOf("每周", "大小周"), if (alternating) 1 else 0) {
-                            alternating = it == 1
-                            if (alternating && anchorEpochDay == 0L) anchorEpochDay = LocalDate.now().toEpochDay()
+                        Segments(listOf("每周", "大小周", "中国工作日"), periodIndex) { idx ->
+                            periodIndex = idx
+                            if (idx == 1 && anchorEpochDay == 0L) anchorEpochDay = LocalDate.now().toEpochDay()
                             validation = null
                         }
                     }
-                    if (alternating) {
-                        item {
-                            Text("大周：周一~周六 · 小周：周一~周五 · 周日固定休息",
-                                color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
-                        }
-                        item {
-                            val today = LocalDate.now().toEpochDay()
-                            val thisBig = Scheduler.isBigWeek(anchorEpochDay, today)
-                            FieldLabel("参考周（本周为" + (if (thisBig) "大周" else "小周") + "）")
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(thisBig, onClick = { anchorEpochDay = today; validation = null }, label = { Text("本周为大周") })
-                                FilterChip(!thisBig, onClick = { anchorEpochDay = today + 7; validation = null }, label = { Text("本周为小周") })
+                    when (periodIndex) {
+                        1 -> {
+                            item {
+                                Text("大周：周一~周六 · 小周：周一~周五 · 周日固定休息",
+                                    color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                             }
-                        }
-                    } else {
-                        item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("每天" to List(7) { true }, "工作日" to List(7) { it < 5 },
-                                    "周末" to List(7) { it >= 5 }).forEach { (label, preset) ->
-                                    FilterChip(days == preset, onClick = { days = preset; validation = null }, label = { Text(label) })
+                            item {
+                                val today = LocalDate.now().toEpochDay()
+                                val thisBig = Scheduler.isBigWeek(anchorEpochDay, today)
+                                FieldLabel("参考周（本周为" + (if (thisBig) "大周" else "小周") + "）")
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(thisBig, onClick = { anchorEpochDay = today; validation = null }, label = { Text("本周为大周") })
+                                    FilterChip(!thisBig, onClick = { anchorEpochDay = today + 7; validation = null }, label = { Text("本周为小周") })
                                 }
                             }
                         }
-                        item {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                listOf("一", "二", "三", "四", "五", "六", "日").forEachIndexed { index, label ->
-                                    DayChip(label, days[index], Modifier.weight(1f)) {
-                                        days = days.toMutableList().also { it[index] = !it[index] }
-                                        validation = null
+                        2 -> {
+                            item {
+                                Text("按国家法定工作日执行：法定节假日跳过，调休上班日照常。",
+                                    color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                            }
+                            item {
+                                Text("节假日数据覆盖 " + HolidayCalendar.coverageText() + "；超出年份按周一~周五兜底。",
+                                    color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        else -> {
+                            item {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("每天" to List(7) { true }, "工作日" to List(7) { it < 5 },
+                                        "周末" to List(7) { it >= 5 }).forEach { (label, preset) ->
+                                        FilterChip(days == preset, onClick = { days = preset; validation = null }, label = { Text(label) })
+                                    }
+                                }
+                            }
+                            item {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    listOf("一", "二", "三", "四", "五", "六", "日").forEachIndexed { index, label ->
+                                        DayChip(label, days[index], Modifier.weight(1f)) {
+                                            days = days.toMutableList().also { it[index] = !it[index] }
+                                            validation = null
+                                        }
                                     }
                                 }
                             }

@@ -395,6 +395,7 @@ fun NeonSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
 
 
 private fun Task.periodText(): String {
+    if (isCnWorkday) return "中国工作日"
     if (isAlternating) return "大小周"
     val selected = (0..6).filter { daysOfWeek.getOrNull(it) == true }
     return when (selected) {

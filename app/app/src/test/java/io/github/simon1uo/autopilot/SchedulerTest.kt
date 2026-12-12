@@ -1,8 +1,10 @@
 package io.github.simon1uo.autopilot
 
+import io.github.simon1uo.autopilot.engine.HolidayCalendar
 import io.github.simon1uo.autopilot.engine.Scheduler
 import io.github.simon1uo.autopilot.model.Task
 import io.github.simon1uo.autopilot.model.WeekPeriod
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -83,6 +85,44 @@ class SchedulerTest {
         val lower = LocalDate.of(2026, 12, 7).atTime(23, 50).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val upper = LocalDate.of(2026, 12, 8).atTime(0, 10).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         assertTrue(a in lower..upper)
+    }
+
+    @After
+    fun tearDown() = HolidayCalendar.resetForTest()
+
+    @Test
+    fun cnWorkdaySkipsHolidaysAndIncludesMakeupWorkday() {
+        HolidayCalendar.install(mapOf(
+            LocalDate.of(2026, 1, 1) to false, // 元旦
+            LocalDate.of(2026, 1, 2) to false, // 元旦
+            LocalDate.of(2026, 1, 4) to true,  // 调休上班（周日）
+        ))
+        val task = Task(hour = 9, minute = 0, weekPeriod = WeekPeriod.CN_WORKDAY)
+        // 2025-12-31 12:00 之后：1/1、1/2 假，1/3 周六休，1/4 调休上班 -> 1/4 09:00
+        val now = LocalDate.of(2025, 12, 31).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val got = Scheduler.computeNextTriggerMillis(task, now)!!
+        val zdt = Instant.ofEpochMilli(got).atZone(ZoneId.systemDefault())
+        assertEquals(LocalDate.of(2026, 1, 4), zdt.toLocalDate())
+        assertEquals(9, zdt.hour)
+    }
+
+    @Test
+    fun cnWorkdayIncludesSaturdayMakeup() {
+        HolidayCalendar.install(mapOf(LocalDate.of(2026, 2, 14) to true))
+        val task = Task(hour = 9, minute = 0, weekPeriod = WeekPeriod.CN_WORKDAY)
+        val now = LocalDate.of(2026, 2, 13).atTime(10, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val got = Scheduler.computeNextTriggerMillis(task, now)!!
+        assertEquals(LocalDate.of(2026, 2, 14), Instant.ofEpochMilli(got).atZone(ZoneId.systemDefault()).toLocalDate())
+    }
+
+    @Test
+    fun cnWorkdayFallsBackToWeekdayWhenYearUncovered() {
+        HolidayCalendar.install(mapOf(LocalDate.of(2026, 1, 1) to false)) // 仅覆盖 2026
+        val task = Task(hour = 9, minute = 0, weekPeriod = WeekPeriod.CN_WORKDAY)
+        // 2027-01-03 周日，超出覆盖 -> 按周一~五，下一工作日 2027-01-04（周一）
+        val now = LocalDate.of(2027, 1, 3).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val got = Scheduler.computeNextTriggerMillis(task, now)!!
+        assertEquals(LocalDate.of(2027, 1, 4), Instant.ofEpochMilli(got).atZone(ZoneId.systemDefault()).toLocalDate())
     }
 
     private fun time(day: Int, hour: Int, minute: Int = 0): Long =

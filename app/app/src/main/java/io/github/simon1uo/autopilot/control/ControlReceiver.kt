@@ -49,7 +49,11 @@ class ControlReceiver : BroadcastReceiver() {
                         hour = intent.getIntExtra("hour", 7),
                         minute = intent.getIntExtra("minute", 0),
                         intervalMinutes = intent.getIntExtra("interval", 0),
-                        weekPeriod = if (intent.getStringExtra("weekPeriod") == "alternating") WeekPeriod.ALTERNATING else WeekPeriod.WEEKLY,
+                        weekPeriod = when (intent.getStringExtra("weekPeriod")?.lowercase()) {
+                            "alternating" -> WeekPeriod.ALTERNATING
+                            "cn_workday", "cnworkday", "cn" -> WeekPeriod.CN_WORKDAY
+                            else -> WeekPeriod.WEEKLY
+                        },
                         bigWeekAnchorEpochDay = intent.getLongExtra("anchorEpochDay", LocalDate.now().toEpochDay()),
                         randomWindow = intent.getBooleanExtra("random", false),
                         windowEndHour = intent.getIntExtra("endHour", 0),

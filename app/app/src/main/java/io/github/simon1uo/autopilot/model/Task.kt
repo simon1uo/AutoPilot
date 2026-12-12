@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** 调度周期：每周固定星期 / 大小周交替。 */
 @Serializable
-enum class WeekPeriod { WEEKLY, ALTERNATING }
+enum class WeekPeriod { WEEKLY, ALTERNATING, CN_WORKDAY }
 
 /**
  * 一个自动化任务：定时规则 + 一串按顺序执行的动作。
@@ -39,6 +39,7 @@ data class Task(
 ) {
     val hasAnyDay: Boolean get() = daysOfWeek.any { it }
     val isAlternating: Boolean get() = weekPeriod == WeekPeriod.ALTERNATING
+    val isCnWorkday: Boolean get() = weekPeriod == WeekPeriod.CN_WORKDAY
     val timeText: String get() = when {
         intervalMinutes > 0 -> "每 ${intervalMinutes} 分钟"
         randomWindow -> windowText()
