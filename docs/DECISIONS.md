@@ -57,3 +57,11 @@
 | 25 | 可靠性自检 | `ReliabilityAdvisor` 汇总可查项；厂商私有权限一律 UNKNOWN + 文字/深链引导，best-effort 回退应用详情页 |
 | 26 | 导出到文件 | SAF `CreateDocument`，导出 `{schemaVersion:1,exportedAt,app,tasks}`；导入兼容旧纯数组 |
 | 27 | 版本 | v0.8.0（versionCode 9） |
+## v0.8.1 可靠性优先 P1（2026-12）
+| # | 项目 | 决定 |
+|---|------|------|
+| 28 | 漏跑诊断 | 新增 runtime.json（独立、不进备份）记 lastScheduledFor/lastFiredAt/lastOutcome；打开/下拉刷新时回看式检测（now>计划+2min 且未触发），非实时守护 |
+| 29 | 诊断写入点 | Scheduler.schedule 记 lastScheduledFor；AlarmReceiver 记 lastFiredAt；TaskRunner 完成记 lastOutcome |
+| 30 | 自动备份 | BackupManager 以导出封装写 filesDir/backups/，任务变更或每日首次打开触发，保留最近 10 份滚动删除 |
+| 31 | 恢复体检 | 恢复前检测任务数、目标 App 是否安装、缺失权限项，恢复后逐条提示；备份仅本机不外传 |
+| 32 | 版本 | v0.8.1（versionCode 10） |

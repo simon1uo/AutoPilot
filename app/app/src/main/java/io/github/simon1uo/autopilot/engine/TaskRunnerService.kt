@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import io.github.simon1uo.autopilot.data.AppLogger
+import io.github.simon1uo.autopilot.data.RuntimeStateRepository
 import io.github.simon1uo.autopilot.data.TaskRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -150,8 +151,14 @@ class TaskRunnerService : Service() {
                 }
                 _runningTaskId.value = task.id
                 foreground?.progress(task.name, "准备执行")
-                CoreActions.runTask(ctx, task, request.source, request.scheduledAt) { index, total, label ->
+                val entry = CoreActions.runTask(ctx, task, request.source, request.scheduledAt) { index, total, label ->
                     foreground?.progress(task.name, "$index/$total  $label")
+                }
+                runCatching {
+                    RuntimeStateRepository(ctx).recordOutcome(
+                        task.id,
+                        if (entry.success) "成功" else if (entry.warningCount > 0) "受限" else "失败",
+                    )
                 }
             } finally {
                 _runningTaskId.value = null

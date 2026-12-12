@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.simon1uo.autopilot.BuildConfig
 import io.github.simon1uo.autopilot.control.HttpServerService
+import io.github.simon1uo.autopilot.data.BackupManager
 import io.github.simon1uo.autopilot.data.SettingsStore
 import io.github.simon1uo.autopilot.data.TaskRepository
 import io.github.simon1uo.autopilot.engine.Permissions
@@ -77,6 +78,11 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
     var importSource by remember { mutableStateOf(false) }
     var clearTasks by remember { mutableStateOf(false) }
     var testingNotification by remember { mutableStateOf(false) }
+    // 本机备份：backupTick 作为「上次备份」刷新依赖
+    var backupTick by remember { mutableIntStateOf(0) }
+    var backupChoices by remember { mutableStateOf<List<BackupManager.BackupEntry>?>(null) }
+    var restoreTasks by remember { mutableStateOf<List<Task>?>(null) }
+    var restoreIssues by remember { mutableStateOf<List<String>?>(null) }
     fun readImport(read: suspend () -> String) {
         scope.launch {
             try {
@@ -223,6 +229,25 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                     ActionRow(Icons.Outlined.DeleteSweep, "清空所有任务", "取消已安排的闹钟并移除任务", danger = true) {
                         clearTasks = true
                     }
+                    ToggleRow("自动备份（本机）", "任务变更或每日首次打开时自动备份，仅存本机", store.autoBackup) { store.autoBackup = it }
+                    InfoRow(
+                        "上次备份",
+                        remember(backupTick) { BackupManager(ctx).lastBackupTime() }
+                            ?.let { formatTimestamp(it, "MM-dd HH:mm") } ?: "暂无",
+                    )
+                    ActionRow(Icons.Outlined.FileDownload, "立即备份", "手动生成本机备份") {
+                        scope.launch {
+                            withContext(Dispatchers.IO) { BackupManager(ctx).backup(TaskRepository(ctx).load()) }
+                            backupTick++
+                            vm.message("已备份")
+                        }
+                    }
+                    ActionRow(Icons.Outlined.FolderOpen, "从备份恢复", "选择本机备份，恢复前做体检") {
+                        scope.launch {
+                            val list = withContext(Dispatchers.IO) { BackupManager(ctx).listBackups() }
+                            if (list.isEmpty()) vm.message("暂无备份") else backupChoices = list
+                        }
+                    }
                 }
                 Spacer(Modifier.height(16.dp))
 
@@ -329,6 +354,72 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
         confirmButton = { TextButton(onClick = { clearTasks = false; vm.clearTasks() }) { Text("清空任务", color = c.danger) } },
         dismissButton = { TextButton(onClick = { clearTasks = false }) { Text("取消") } },
     )
+    backupChoices?.let { list ->
+        AlertDialog(
+            onDismissRequest = { backupChoices = null },
+            title = { Text("选择备份（${list.size} 份）") },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    list.forEach { entry ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        val bm = BackupManager(ctx)
+                                        val tasks = bm.restore(entry.file)
+                                        tasks to bm.healthCheck(ctx, tasks)
+                                    }
+                                    restoreTasks = result.first
+                                    restoreIssues = result.second
+                                    backupChoices = null
+                                }
+                            }.padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(formatTimestamp(entry.timestamp, "MM-dd HH:mm:ss"), color = c.textPrimary)
+                                Text("${entry.count} 个任务", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                            }
+                            Icon(Icons.Outlined.ChevronRight, null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { backupChoices = null }) { Text("取消") } },
+        )
+    }
+    restoreTasks?.let { tasks ->
+        val issues = restoreIssues ?: emptyList()
+        val appIssues = issues.filter { it.contains("未安装") }
+        val permIssues = issues.filterNot { it.contains("未安装") }
+        AlertDialog(
+            onDismissRequest = { restoreTasks = null; restoreIssues = null },
+            title = { Text("恢复前体检") },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Text("任务数：${tasks.size}", color = c.textPrimary, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(8.dp))
+                    Text("缺失 App（${appIssues.size}）", color = c.textSecondary, style = MaterialTheme.typography.labelMedium)
+                    if (appIssues.isEmpty()) Text("未发现", color = c.textTertiary, style = MaterialTheme.typography.bodySmall)
+                    else appIssues.forEach { Text("• $it", color = c.textTertiary, style = MaterialTheme.typography.bodySmall) }
+                    Spacer(Modifier.height(8.dp))
+                    Text("缺失权限项（${permIssues.size}）", color = c.textSecondary, style = MaterialTheme.typography.labelMedium)
+                    if (permIssues.isEmpty()) Text("未发现", color = c.textTertiary, style = MaterialTheme.typography.bodySmall)
+                    else permIssues.forEach { Text("• $it", color = c.textTertiary, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.importTasks(tasks, append = false, onFinished = {})
+                    backupTick++
+                    vm.message("已从备份恢复 ${tasks.size} 个任务")
+                    restoreTasks = null
+                    restoreIssues = null
+                }) { Text("恢复") }
+            },
+            dismissButton = { TextButton(onClick = { restoreTasks = null; restoreIssues = null }) { Text("取消") } },
+        )
+    }
 }
 
 private val taskExportJson = Json { prettyPrint = true; encodeDefaults = true }

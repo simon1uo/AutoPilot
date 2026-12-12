@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import io.github.simon1uo.autopilot.MainActivity
 import io.github.simon1uo.autopilot.data.AppLogger
+import io.github.simon1uo.autopilot.data.RuntimeStateRepository
 import io.github.simon1uo.autopilot.data.TaskRepository
 import io.github.simon1uo.autopilot.model.Task
 import io.github.simon1uo.autopilot.model.WeekPeriod
@@ -57,6 +58,7 @@ object Scheduler {
             } else false
             if (!exact) alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, operation)
             logger.info(TAG, "Scheduled taskId=${task.id} scheduledAt=$next exact=$exact")
+            runCatching { RuntimeStateRepository(ctx).recordScheduled(task.id, next) }
             next
         } catch (e: RuntimeException) {
             logger.error(TAG, "Schedule failed taskId=${task.id}: ${e.message}")

@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-12
+
+### Added
+- 「上次为何没跑」诊断：新增 `data/RuntimeStateRepository`（runtime.json，独立于 tasks.json/备份），记录每个任务的 lastScheduledFor/lastFiredAt/lastOutcome；打开 App 或下拉刷新时回看疑似漏跑（now > 计划+2 分钟且未触发）并给出可能原因（精确闹钟/电池白名单/Doze/强锁屏/厂商限制）；TaskCard 显示「疑似漏跑 · 计划 HH:mm」徽标，点开看原因与去自检。
+- 本机自动备份 + 恢复体检：新增 `data/BackupManager`，任务变更（TaskRepository 保存回调）或每日首次打开时以导出封装格式写入 `filesDir/backups/`，保留最近 10 份滚动删除；设置页新增「自动备份（本机）」开关、上次备份时间、「立即备份」与「从备份恢复」（恢复前体检缺失 App / 权限）。备份仅存本机、不外传。
+
 ## [0.8.0] - 2026-12-12
 
 ### Added

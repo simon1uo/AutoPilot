@@ -25,9 +25,11 @@ import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simon1uo.autopilot.engine.Permissions
 import io.github.simon1uo.autopilot.engine.ReliabilityAdvisor
+import io.github.simon1uo.autopilot.data.RuntimeStateRepository
 import io.github.simon1uo.autopilot.data.SettingsStore
 import io.github.simon1uo.autopilot.model.Action
 import io.github.simon1uo.autopilot.model.HistoryEntry
+import io.github.simon1uo.autopilot.model.StepStatus
 import io.github.simon1uo.autopilot.model.Task
 import io.github.simon1uo.autopilot.ui.theme.*
 
@@ -44,6 +46,7 @@ fun TaskListScreen(
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val latest by vm.latestHistoryByTask.collectAsStateWithLifecycle()
     val running by vm.runningTaskId.collectAsStateWithLifecycle()
+    val leaks by vm.leaks.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val c = LocalAutoColors.current
 
@@ -55,6 +58,7 @@ fun TaskListScreen(
     val selected = remember { mutableStateListOf<Long>() }
     var refreshing by remember { mutableStateOf(false) }
     var showTemplates by remember { mutableStateOf(false) }
+    var leakDialog by remember { mutableStateOf<RuntimeStateRepository.Leak?>(null) }
     var readiness by remember { mutableStateOf(Permissions.readUnattendedReadiness(ctx)) }
     LifecycleResumeEffect(ctx) {
         readiness = Permissions.readUnattendedReadiness(ctx)
@@ -205,6 +209,8 @@ fun TaskListScreen(
                                 onTrigger = { vm.triggerNow(task) },
                                 onDelete = { vm.deleteMany(setOf(task.id)) },
                                 onClone = { vm.clone(task) },
+                                leak = leaks[task.id],
+                                onShowLeak = { leakDialog = leaks[task.id] },
                             )
                         }
                     }
@@ -248,6 +254,29 @@ fun TaskListScreen(
                 }
             },
             confirmButton = { TextButton(onClick = { showTemplates = false }) { Text("取消") } },
+        )
+    }
+    leakDialog?.let { leak ->
+        AlertDialog(
+            onDismissRequest = { leakDialog = null },
+            title = { Text("疑似漏跑") },
+            text = {
+                Column {
+                    Text("计划时间：" + formatTimestamp(leak.scheduledFor, "MM-dd HH:mm"))
+                    Spacer(Modifier.height(8.dp))
+                    Text("可能原因：")
+                    leak.reasons.forEach { reason ->
+                        Text("· " + reason, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "应用未运行时无法检测，仅打开/下拉刷新时回看，非实时守护。",
+                        style = MaterialTheme.typography.bodySmall, color = c.textTertiary,
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { leakDialog = null; onOpenSettings() }) { Text("去自检") } },
+            dismissButton = { TextButton(onClick = { leakDialog = null }) { Text("知道了") } },
         )
     }
 }
@@ -327,6 +356,7 @@ fun TaskCard(
     task: Task, latest: HistoryEntry?, running: Boolean, onHistory: () -> Unit, nextText: String, selectionMode: Boolean, selected: Boolean,
     onToggleSelect: () -> Unit, onToggle: () -> Unit, onClick: () -> Unit,
     onTrigger: () -> Unit, onDelete: () -> Unit, onClone: () -> Unit,
+    leak: RuntimeStateRepository.Leak? = null, onShowLeak: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = LocalAutoColors.current
@@ -362,6 +392,14 @@ fun TaskCard(
                     },
                     color = c.textSecondary, style = MaterialTheme.typography.bodySmall,
                 )
+                if (leak != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Pill(
+                        text = "疑似漏跑 · 计划 " + formatTimestamp(leak.scheduledFor, "MM-dd HH:mm"),
+                        modifier = Modifier.clickable { onShowLeak() },
+                        fg = statusColor(StepStatus.RESTRICTED),
+                    )
+                }
             }
             if (!selectionMode) NeonSwitch(task.enabled) { onToggle() }
         }

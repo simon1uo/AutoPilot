@@ -57,12 +57,14 @@ All data stays on your device — no upload, no tracking, no ads (see the [Priva
 - Scheduled, manual, HTTP and ADB triggers share one foreground serial queue: wake trampoline → launch retry → continue or abort on failure
 - Structured execution history: trigger source, schedule drift, device environment and per-step results, backward compatible with the old format
 - Rolling diagnostic log, copyable and shareable
+- "Why didn't it run last time" diagnosis: records planned/fired/result; on app open flags likely missed runs with possible causes (undetectable while app isn't running; review-only, not a real-time watchdog)
 
 **Interaction & settings**
 - Task list: readiness hints, templates, running-now and latest result, search, enabled-only filter, pull-to-refresh
 - Batch multi-select (enable / disable / delete), task clone, undo delete
 - Reliability self-check: summarizes checkable items (exact alarm / notifications / battery whitelist / overlay) and gives brand-specific text paths and deep links for OEM-private permissions such as auto-start / background pop-up (undetectable ones marked "needs manual check")
-- Data management: JSON import / export, export to file (SAF), clear all
+- Data management: JSON import / export, export to file (SAF), on-device auto backup with restore health check, clear all
+- On-device auto backup: backs up on task change or first open of the day (keeps latest 10), pre-restore check for missing apps / permissions
 - Multi-theme: dark / pure-black AMOLED / light / follow system (Material 3)
 - Update check: compares against the latest GitHub release, auto-check on launch + manual check (the `direct` flavor supports in-app self-update)
 

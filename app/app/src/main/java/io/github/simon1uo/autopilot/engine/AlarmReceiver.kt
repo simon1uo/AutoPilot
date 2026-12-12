@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import io.github.simon1uo.autopilot.data.AppLogger
+import io.github.simon1uo.autopilot.data.RuntimeStateRepository
 import io.github.simon1uo.autopilot.data.TaskRepository
 
 class AlarmReceiver : BroadcastReceiver() {
@@ -17,6 +18,7 @@ class AlarmReceiver : BroadcastReceiver() {
             logger.info("AlarmReceiver", "Ignored alarm taskId=$id")
             return
         }
+        runCatching { RuntimeStateRepository(ctx).recordFired(id) }
         if (task.onceAt > 0) {
             // 一次性任务：取消残留闹钟（用 disabled 副本触发 cancel，不改仓储状态），立即入队执行；
             // 执行完成后由 CoreActions 将该任务 enabled 置 false 并保存，避免残留。

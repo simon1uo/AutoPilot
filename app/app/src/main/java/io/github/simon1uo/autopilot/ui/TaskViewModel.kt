@@ -4,7 +4,9 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.simon1uo.autopilot.data.HistoryRepository
+import io.github.simon1uo.autopilot.data.RuntimeStateRepository
 import io.github.simon1uo.autopilot.data.TaskRepository
+import io.github.simon1uo.autopilot.engine.Permissions
 import io.github.simon1uo.autopilot.engine.Scheduler
 import io.github.simon1uo.autopilot.engine.TaskRunnerService
 import io.github.simon1uo.autopilot.model.HistoryEntry
@@ -36,6 +38,8 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
     val history = _history.asStateFlow()
     private val _latestHistoryByTask = MutableStateFlow<Map<Long, HistoryEntry>>(emptyMap())
     val latestHistoryByTask = _latestHistoryByTask.asStateFlow()
+    private val _leaks = MutableStateFlow<Map<Long, RuntimeStateRepository.Leak>>(emptyMap())
+    val leaks = _leaks.asStateFlow()
     val runningTaskId = TaskRunnerService.runningTaskId
     private val feedback = Channel<UiMessage>(Channel.UNLIMITED)
     val messages = feedback.receiveAsFlow()
@@ -53,7 +57,18 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
 
     fun reloadAll() = viewModelScope.launch {
         mutations.withLock { _tasks.value = withContext(Dispatchers.IO) { repo.load() } }
+        refreshLeaks(_tasks.value)
         refreshHistory()
+    }
+
+    private suspend fun refreshLeaks(tasks: List<Task>) {
+        val app = getApplication<Application>()
+        runCatching {
+            val states = withContext(Dispatchers.IO) { RuntimeStateRepository(app).load() }
+            val readiness = Permissions.readUnattendedReadiness(app)
+            _leaks.value = RuntimeStateRepository.detectLeaks(tasks, states, System.currentTimeMillis(), readiness)
+                .associateBy { it.taskId }
+        }
     }
 
     private suspend fun refreshHistory() = historyRefresh.withLock {
@@ -159,6 +174,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
                 _tasks.value = snapshot
                 message
             }
+            refreshLeaks(_tasks.value)
             feedback.send(result)
             onSuccess()
         } catch (e: Exception) {

@@ -50,4 +50,9 @@ class SettingsStore(ctx: Context) {
     var lastCheckedUpdateVersion: String
         get() = sp.getString("last_checked_update", "") ?: ""
         set(v) = sp.edit().putString("last_checked_update", v).apply()
+
+    /** 自动备份（本机）：默认开启。 */
+    var autoBackup: Boolean
+        get() = sp.getBoolean("auto_backup", true)
+        set(v) = sp.edit().putBoolean("auto_backup", v).apply()
 }

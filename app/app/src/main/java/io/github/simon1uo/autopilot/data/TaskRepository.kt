@@ -40,6 +40,8 @@ class TaskRepository(private val filesDir: File) {
     fun save(tasks: List<Task>) = synchronized(lock) {
         try {
             file.replaceText(json.encodeToString(tasks))
+            runCatching { onSaved?.invoke(tasks) }
+            Unit
         } catch (e: Exception) {
             AppLogger(filesDir).error("TaskRepository", "Write failed: ${e.message}")
             throw e
@@ -70,6 +72,10 @@ class TaskRepository(private val filesDir: File) {
 
     companion object {
         private val lock = Any()
+
+        /** v0.8.1：保存成功后的回调（由 Application 注入，转交 BackupManager 做本机备份）。 */
+        @Volatile
+        var onSaved: ((List<Task>) -> Unit)? = null
     }
 
     /**
