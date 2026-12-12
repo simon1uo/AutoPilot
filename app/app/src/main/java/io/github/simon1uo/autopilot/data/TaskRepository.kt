@@ -5,12 +5,20 @@ import io.github.simon1uo.autopilot.model.Action
 import io.github.simon1uo.autopilot.model.Task
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** 极简 JSON 文件持久化，含 v1->v2 自动迁移。 */
 class TaskRepository(private val filesDir: File) {
@@ -45,6 +53,21 @@ class TaskRepository(private val filesDir: File) {
         result
     }
 
+    /**
+     * 导出为带版本封装的 JSON（设计 3.5）：
+     * 顶层 { schemaVersion: 1, exportedAt, app: "AutoPilot", tasks: [...] }。
+     * 使用与保存相同的 json（encodeDefaults=true），任务字段完整可还原。
+     */
+    fun exportEnvelope(tasks: List<Task>): String {
+        val root = buildJsonObject {
+            put("schemaVersion", 1)
+            put("exportedAt", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(Date()))
+            put("app", "AutoPilot")
+            put("tasks", JsonArray(tasks.map { json.encodeToJsonElement(Task.serializer(), it) }))
+        }
+        return json.encodeToString(JsonObject.serializer(), root)
+    }
+
     companion object {
         private val lock = Any()
     }
@@ -56,8 +79,9 @@ class TaskRepository(private val filesDir: File) {
     fun decodeTasks(text: String): List<Task> = parse(text, persistMigration = false)
 
     private fun parse(text: String, persistMigration: Boolean): MutableList<Task> {
-        // 先尝试直接按 v2 解析
-        val raw = json.parseToJsonElement(text).jsonArray
+        // 同时接受新封装对象（含 tasks 字段）与旧的纯数组。
+        val rootEl = json.parseToJsonElement(text)
+        val raw = if (rootEl is JsonObject) rootEl["tasks"]?.jsonArray ?: JsonArray(emptyList()) else rootEl.jsonArray
         val result = mutableListOf<Task>()
         var changed = false
         for (el in raw) {

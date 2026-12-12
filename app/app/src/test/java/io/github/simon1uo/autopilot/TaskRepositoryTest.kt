@@ -94,4 +94,35 @@ class TaskRepositoryTest {
             pool.shutdownNow()
         }
     }
+
+    @Test
+    fun exportEnvelopeRoundTripsThroughDecode() {
+        val repo = TaskRepository(folder.root)
+        val original = listOf(
+            Task(
+                id = 1, name = "一次性任务", onceAt = 1_800_000_000_000L,
+                intervalMinutes = 30, intervalAnchorMillis = 1_700_000_000_000L, order = 0,
+            ),
+            Task(id = 2, name = "禁用任务", enabled = false, order = 1),
+        )
+        val decoded = repo.decodeTasks(repo.exportEnvelope(original))
+        assertEquals(original, decoded)
+    }
+
+    @Test
+    fun decodeTasksAcceptsEnvelopeObject() {
+        val repo = TaskRepository(folder.root)
+        val text = """{"schemaVersion":1,"exportedAt":"2026-12-12T00:00:00Z","app":"AutoPilot","tasks":[{"id":7,"name":"封装任务","actions":[]}]}"""
+        val task = repo.decodeTasks(text).single()
+        assertEquals(7L, task.id)
+        assertEquals("封装任务", task.name)
+    }
+
+    @Test
+    fun decodeTasksAcceptsLegacyPlainArray() {
+        val repo = TaskRepository(folder.root)
+        val tasks = repo.decodeTasks("""[{"id":3,"name":"旧数组","actions":[]}]""")
+        assertEquals(1, tasks.size)
+        assertEquals(3L, tasks.single().id)
+    }
 }

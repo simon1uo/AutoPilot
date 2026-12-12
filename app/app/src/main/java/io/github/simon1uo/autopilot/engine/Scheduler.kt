@@ -94,7 +94,16 @@ object Scheduler {
     fun nextTriggerMillis(task: Task): Long? = computeNextTriggerMillis(task, System.currentTimeMillis())
 
     fun computeNextTriggerMillis(task: Task, nowMillis: Long): Long? {
-        if (task.intervalMinutes > 0) return nowMillis + task.intervalMinutes * 60_000L
+        // 一次性任务：仅在未来触发一次，过期即不再触发。
+        if (task.onceAt > 0) return if (task.onceAt > nowMillis) task.onceAt else null
+        // 间隔循环：绝对对齐到 anchor（无累计漂移），每次落在 anchor + n*interval 上。
+        if (task.intervalMinutes > 0) {
+            val intervalMs = task.intervalMinutes * 60_000L
+            val anchor = if (task.intervalAnchorMillis > 0) task.intervalAnchorMillis else task.id
+            if (nowMillis < anchor) return anchor
+            val k = Math.floorDiv(nowMillis - anchor, intervalMs) + 1
+            return anchor + k * intervalMs
+        }
         if (task.hour !in 0..23 || task.minute !in 0..59) return null
         if (task.randomWindow) {
             if (task.windowEndHour !in 0..23 || task.windowEndMinute !in 0..59) return null

@@ -42,10 +42,59 @@ class SchedulerTest {
     }
 
     @Test
-    fun intervalIsRelativeToGivenTime() {
-        val now = time(7, 6) + 12_345
-        val interval = daily.copy(intervalMinutes = 15, daysOfWeek = List(7) { false })
-        assertEquals(now + 900_000, Scheduler.computeNextTriggerMillis(interval, now))
+    fun intervalAlignsToExplicitAnchor() {
+        val anchor = time(7, 0, 0)
+        val task = Task(hour = 7, minute = 0, intervalMinutes = 15, intervalAnchorMillis = anchor, daysOfWeek = List(7) { false })
+        val intervalMs = 15 * 60_000L
+        // 任意 now 偏移：结果都落在 anchor + n*interval 上，且严格大于 now（无累计漂移）。
+        listOf(0L, 1L, 12_345L, 899_999L, 900_000L, 900_001L, 3_600_000L).forEach { offset ->
+            val now = anchor + offset
+            val got = Scheduler.computeNextTriggerMillis(task, now)!!
+            assertEquals(0L, (got - anchor) % intervalMs)
+            assertTrue("got=$got should be > now=$now", got > now)
+        }
+        // now 恰在锚点之前时返回锚点本身。
+        assertEquals(anchor, Scheduler.computeNextTriggerMillis(task, anchor - 1))
+    }
+
+    @Test
+    fun intervalAlignsToTaskIdAnchorByDefault() {
+        val id = time(7, 0, 0)
+        val task = Task(id = id, hour = 7, minute = 0, intervalMinutes = 30, daysOfWeek = List(7) { false })
+        val intervalMs = 30 * 60_000L
+        val now = id + 12_345L
+        val got = Scheduler.computeNextTriggerMillis(task, now)!!
+        assertEquals(0L, (got - id) % intervalMs)
+        assertEquals(id + intervalMs, got)
+    }
+
+    @Test
+    fun intervalStaysAlignedAcrossSuccessiveTriggers() {
+        val anchor = time(7, 0, 0)
+        val task = Task(hour = 7, minute = 0, intervalMinutes = 15, intervalAnchorMillis = anchor, daysOfWeek = List(7) { false })
+        val intervalMs = 15 * 60_000L
+        var now = anchor
+        repeat(6) {
+            val next = Scheduler.computeNextTriggerMillis(task, now)!!
+            assertEquals(0L, (next - anchor) % intervalMs)
+            assertTrue(next > now)
+            // 模拟触发被延迟 3 秒，下一次仍精确对齐（不累计漂移）。
+            now = next + 3_000L
+        }
+    }
+
+    @Test
+    fun onceInFutureReturnsOnceAt() {
+        val now = time(7, 0, 0)
+        val onceAt = now + 60_000L
+        assertEquals(onceAt, Scheduler.computeNextTriggerMillis(Task(onceAt = onceAt), now))
+    }
+
+    @Test
+    fun onceAtOrInPastReturnsNull() {
+        val now = time(7, 0, 0)
+        assertNull(Scheduler.computeNextTriggerMillis(Task(onceAt = now), now))
+        assertNull(Scheduler.computeNextTriggerMillis(Task(onceAt = now - 1L), now))
     }
 
     @Test

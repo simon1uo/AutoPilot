@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simon1uo.autopilot.engine.Permissions
+import io.github.simon1uo.autopilot.engine.ReliabilityAdvisor
 import io.github.simon1uo.autopilot.data.SettingsStore
 import io.github.simon1uo.autopilot.model.Action
 import io.github.simon1uo.autopilot.model.HistoryEntry
@@ -283,29 +284,38 @@ fun CompactSearchField(
 private fun ReadinessCard(readiness: io.github.simon1uo.autopilot.engine.UnattendedReadiness, onSettings: () -> Unit) {
     val c = LocalAutoColors.current
     val ctx = LocalContext.current
-    val permissions = listOf(
-        Triple("精确闹钟", readiness.canScheduleExact, Permissions.Perm.EXACT_ALARM),
-        Triple("电池白名单", readiness.ignoringBatteryOpt, Permissions.Perm.BATTERY_OPT),
-        Triple("悬浮窗", readiness.canDrawOverlays, Permissions.Perm.OVERLAY),
-    )
+    val items = remember(readiness) { ReliabilityAdvisor.checklist(ctx) }
+    val actionable = items.filter { it.status == ReliabilityAdvisor.Status.NEED_ACTION }
+    val unknown = items.count { it.status == ReliabilityAdvisor.Status.UNKNOWN }
+    val warn = statusColor(io.github.simon1uo.autopilot.model.StepStatus.RESTRICTED)
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)
         .clip(RoundedCornerShape(14.dp)).background(c.card).padding(horizontal = 12.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("无人值守就绪度", Modifier.weight(1f), color = c.textPrimary, fontWeight = FontWeight.SemiBold)
             TextButton(onClick = onSettings) { Text("权限中心") }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            permissions.forEach { (label, granted, permission) ->
-                if (granted) Pill("$label · 就绪", fg = c.textSecondary)
-                else FilterChip(
-                    selected = false, onClick = { if (!Permissions.openSettingsFor(ctx, permission)) onSettings() },
-                    label = { Text("$label · 去授权", color = statusColor(io.github.simon1uo.autopilot.model.StepStatus.RESTRICTED)) },
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (actionable.isEmpty() && unknown == 0) {
+                Pill("全部就绪", fg = c.textSecondary)
+            }
+            actionable.forEach { item ->
+                FilterChip(
+                    selected = false,
+                    onClick = { if (!ReliabilityAdvisor.openSettings(ctx, item.key)) onSettings() },
+                    label = { Text("${item.title} · 去授权", color = warn) },
+                )
+            }
+            if (unknown > 0) {
+                FilterChip(
+                    selected = false,
+                    onClick = { onSettings() },
+                    label = { Text("$unknown 项厂商权限需确认", color = c.textSecondary) },
                 )
             }
         }
         if (readiness.isDeviceLocked) {
             Text("设备处于强锁屏，后台打开外部 App 会受阻。",
-                Modifier.padding(vertical = 8.dp), color = statusColor(io.github.simon1uo.autopilot.model.StepStatus.RESTRICTED),
+                Modifier.padding(vertical = 8.dp), color = warn,
                 style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -337,10 +347,21 @@ fun TaskCard(
             Column(Modifier.weight(1f)) {
                 Text(task.name, color = c.textPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Spacer(Modifier.height(3.dp))
-                Text(if (task.intervalMinutes > 0) task.timeText else "${task.timeText} · ${task.periodText()}",
-                    color = c.accent, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                Text(if (task.enabled) "下次 $nextText" else "已停用", color = c.textSecondary,
-                    style = MaterialTheme.typography.bodySmall)
+                val onceTime = task.onceAt > 0
+                val onceCompleted = onceTime && !task.enabled && task.onceAt <= System.currentTimeMillis()
+                Text(
+                    if (onceTime) "一次性 · " + formatTimestamp(task.onceAt, "MM-dd HH:mm")
+                    else if (task.intervalMinutes > 0) task.timeText else "${task.timeText} · ${task.periodText()}",
+                    color = c.accent, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    when {
+                        onceCompleted -> "已完成"
+                        task.enabled -> "下次 $nextText"
+                        else -> "已停用"
+                    },
+                    color = c.textSecondary, style = MaterialTheme.typography.bodySmall,
+                )
             }
             if (!selectionMode) NeonSwitch(task.enabled) { onToggle() }
         }

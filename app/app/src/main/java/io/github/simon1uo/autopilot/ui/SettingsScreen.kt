@@ -33,6 +33,7 @@ import io.github.simon1uo.autopilot.control.HttpServerService
 import io.github.simon1uo.autopilot.data.SettingsStore
 import io.github.simon1uo.autopilot.data.TaskRepository
 import io.github.simon1uo.autopilot.engine.Permissions
+import io.github.simon1uo.autopilot.engine.ReliabilityAdvisor
 import io.github.simon1uo.autopilot.engine.UpdateChecker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import io.github.simon1uo.autopilot.engine.CoreActions
 import io.github.simon1uo.autopilot.model.Action
+import io.github.simon1uo.autopilot.model.StepStatus
 import io.github.simon1uo.autopilot.model.Task
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -91,6 +93,25 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                 ?: error("无法读取所选文件")
         }
     }
+    val exportFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val repo = TaskRepository(ctx)
+                    val payload = withContext(Dispatchers.IO) { repo.exportEnvelope(repo.load()) }
+                    withContext(Dispatchers.IO) {
+                        ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(payload.toByteArray(Charsets.UTF_8))
+                        } ?: error("无法写入所选文件")
+                    }
+                    vm.message("已导出任务到文件")
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    vm.message("导出到文件失败：${e.localizedMessage ?: "无法写入"}")
+                }
+            }
+        }
+    }
     var checking by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<UpdateChecker.Result?>(null) }
     var updating by remember { mutableStateOf(false) }
@@ -105,12 +126,13 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
             Hairline()
 
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-                // ============= 权限中心 =============
-                SettingsSection("关键建议权限") {
-                    listOf(Permissions.Perm.EXACT_ALARM, Permissions.Perm.BATTERY_OPT, Permissions.Perm.OVERLAY)
-                        .forEach { PermissionRow(ctx, it, refreshKey = refresh) }
+                // ============= 可靠性自检 =============
+                val reliability = remember(refresh) { ReliabilityAdvisor.checklist(ctx) }
+                SettingsSection("可靠性自检") {
+                    ReliabilitySummary(ctx, reliability)
+                    reliability.forEach { item -> ReliabilityItemRow(ctx, item) }
                     InfoRow("强锁屏", if (readiness.isDeviceLocked) "已检测到强锁屏" else "当前未处于强锁屏")
-                    Text("强锁屏会阻挡后台打开外部 App。MIUI / HyperOS、ColorOS、One UI 可在系统应用设置中检查自启动、后台弹窗和省电限制。",
+                    Text("强锁屏会阻挡后台打开外部 App。厂商的自启动 / 后台弹窗 / 省电策略无公开接口，状态只能标注「需手动确认」，请按提示逐项核对。",
                         Modifier.padding(16.dp), color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.height(16.dp))
@@ -180,6 +202,9 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
 
                 // ============= 数据管理 =============
                 SettingsSection("数据管理") {
+                    ActionRow(Icons.Outlined.SaveAlt, "导出到文件", "保存为 autopilot-tasks-YYYYMMDD.json 文件，便于备份与迁移") {
+                        exportFilePicker.launch("autopilot-tasks-" + formatTimestamp(System.currentTimeMillis(), "yyyyMMdd") + ".json")
+                    }
                     ActionRow(Icons.Outlined.FileUpload, "导出任务", "将任务 JSON 复制到剪贴板") {
                         scope.launch {
                             try {
@@ -482,3 +507,68 @@ fun ThemeModeRow(ctx: Context) {
     }
     Hairline()
 }
+@Composable
+private fun ReliabilitySummary(ctx: Context, items: List<ReliabilityAdvisor.CheckItem>) {
+    val c = LocalAutoColors.current
+    val need = items.count { it.status == ReliabilityAdvisor.Status.NEED_ACTION }
+    val unknown = items.count { it.status == ReliabilityAdvisor.Status.UNKNOWN }
+    val warn = statusColor(StepStatus.RESTRICTED)
+    val summary = when {
+        need > 0 && unknown > 0 -> "$need 项待处理 · $unknown 项需手动确认"
+        need > 0 -> "$need 项待处理"
+        unknown > 0 -> "可查项已就绪 · $unknown 项需手动确认"
+        else -> "全部就绪"
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                summary,
+                color = if (need > 0) warn else if (unknown > 0) c.textSecondary else c.accent,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text("按提示逐项授权，降低「定时不跑」的风险", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+        }
+        if (need > 0 || unknown > 0) {
+            TextButton(onClick = {
+                items.filter { it.status != ReliabilityAdvisor.Status.OK }
+                    .forEach { ReliabilityAdvisor.openSettings(ctx, it.key) }
+            }) { Text("全部去授权", color = c.accent) }
+        }
+    }
+    Hairline()
+}
+
+@Composable
+private fun ReliabilityItemRow(ctx: Context, item: ReliabilityAdvisor.CheckItem) {
+    val c = LocalAutoColors.current
+    val (icon, tint) = when (item.status) {
+        ReliabilityAdvisor.Status.OK -> Icons.Outlined.CheckCircle to c.accent
+        ReliabilityAdvisor.Status.NEED_ACTION -> Icons.Outlined.ErrorOutline to statusColor(StepStatus.RESTRICTED)
+        ReliabilityAdvisor.Status.UNKNOWN -> Icons.Outlined.HelpOutline to c.textTertiary
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(item.title, color = c.textPrimary, fontWeight = FontWeight.Medium)
+                if (item.status == ReliabilityAdvisor.Status.UNKNOWN) {
+                    Spacer(Modifier.width(6.dp))
+                    Pill("部分机型需手动确认", bg = c.cardHigh, fg = c.textTertiary)
+                }
+            }
+            Text(item.desc, color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+        }
+        if (item.status != ReliabilityAdvisor.Status.OK) {
+            TextButton(onClick = { ReliabilityAdvisor.openSettings(ctx, item.key) }) { Text("去设置", color = c.accent) }
+        }
+    }
+    Hairline()
+}
+

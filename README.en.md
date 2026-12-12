@@ -41,15 +41,17 @@ All data stays on your device — no upload, no tracking, no ads (see the [Priva
 
 **Scheduling**
 - Fixed time: daily `HH:mm` with weekday selection
-- Interval repeat: loop every N minutes / hours
+- Interval repeat: loop every N minutes / hours (anchor-aligned absolute schedule, no cumulative drift)
 - Big/small week alternation: big week Mon–Sat, small week Mon–Fri, rotating weekly with a configurable anchor week
 - Chinese workdays: bundled 2025–2027 statutory holiday / make-up workday data; holidays skipped, make-up workdays run as normal, uncovered years fall back to weekdays
 - Random time window: pick an execution time within a minute-level `start–end` window, deterministically per task + date (cross-midnight supported)
+- One-shot schedule: fire once at a chosen date-time, then auto-disable
 - Exact-alarm wake-up that pierces Doze; restores all tasks on boot
 
 **Action sequences**
 - Chain multiple actions per task, executed in order; add / delete / drag-handle reorder / per-step enable & dry-run
 - 8 action types: Wake screen · Launch app · Wait · Set volume · Wi-Fi toggle · Bluetooth toggle · Notify · Beep/vibrate
+- Notification text supports template tokens: `{time}` `{date}` `{weekday}` `{battery}` `{charging}` `{task}` (case-insensitive, unknown tokens kept as-is)
 
 **Execution & history**
 - Scheduled, manual, HTTP and ADB triggers share one foreground serial queue: wake trampoline → launch retry → continue or abort on failure
@@ -59,8 +61,8 @@ All data stays on your device — no upload, no tracking, no ads (see the [Priva
 **Interaction & settings**
 - Task list: readiness hints, templates, running-now and latest result, search, enabled-only filter, pull-to-refresh
 - Batch multi-select (enable / disable / delete), task clone, undo delete
-- Permissions center: one-tap check and guidance for exact alarm / notifications / battery-optimization whitelist / notification access / overlay
-- Data management: JSON import / export, clear all
+- Reliability self-check: summarizes checkable items (exact alarm / notifications / battery whitelist / overlay) and gives brand-specific text paths and deep links for OEM-private permissions such as auto-start / background pop-up (undetectable ones marked "needs manual check")
+- Data management: JSON import / export, export to file (SAF), clear all
 - Multi-theme: dark / pure-black AMOLED / light / follow system (Material 3)
 - Update check: compares against the latest GitHub release, auto-check on launch + manual check (the `direct` flavor supports in-app self-update)
 

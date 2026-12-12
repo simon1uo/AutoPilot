@@ -19,6 +19,7 @@ import android.os.Vibrator
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.HistoryRepository
 import io.github.simon1uo.autopilot.data.SettingsStore
+import io.github.simon1uo.autopilot.data.TaskRepository
 import io.github.simon1uo.autopilot.model.Action
 import io.github.simon1uo.autopilot.model.ActionType
 import io.github.simon1uo.autopilot.model.ExecutionEnvironment
@@ -69,7 +70,7 @@ object CoreActions {
                     var outcome: ActionResult
                     do {
                         attempts++
-                        outcome = executeSafely(ctx, action, task.wakeHoldSeconds)
+                        outcome = executeSafely(ctx, action, task.wakeHoldSeconds, task)
                         if (!outcome.retryable || attempts == maxAttempts) break
                         logger.warn(TAG, "Retry taskId=${task.id} step=$index attempt=$attempts: ${outcome.detail}")
                         delay(1_000)
@@ -113,9 +114,21 @@ object CoreActions {
         )
         withContext(Dispatchers.IO) { HistoryRepository(ctx).add(entry) }
         logger.info(TAG, "Finished taskId=${task.id} success=$success durationMs=${entry.durationMs} driftMs=${entry.driftMs} warnings=$warnings")
+        // 一次性任务执行完成后自动停用并保存，避免残留。
+        // 在动作执行之后再停用：TaskRunnerService 会跳过 source=SCHEDULED 且 enabled=false 的任务。
+        if (task.onceAt > 0 && task.onceAt <= System.currentTimeMillis()) {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    TaskRepository(ctx).update<Unit> { list ->
+                        val index = list.indexOfFirst { it.id == task.id }
+                        if (index >= 0) list[index] = list[index].copy(enabled = false)
+                    }
+                }
+            }.onFailure { logger.warn(TAG, "Disable once task failed: ${it.message}") }
+        }
         val settings = SettingsStore(ctx)
         if (settings.notifyOnTaskRun) {
-            runCatching { notify(ctx, "任务「${task.name}」$message", runNotification = true, sound = settings.notifySound) }
+            runCatching { notify(ctx, Template.render("任务「${task.name}」$message", Template.varsFrom(ctx, task)), runNotification = true, sound = settings.notifySound) }
                 .onFailure { logger.warn(TAG, "Task completion notification failed: ${it.message}") }
         }
         entry
@@ -130,9 +143,9 @@ object CoreActions {
                 SystemClock.elapsedRealtime() - startedAt, if (action.enabled) 1 else 0, result.detail)
         }
 
-    private suspend fun executeSafely(ctx: Context, action: Action, wakeHoldSeconds: Int): ActionResult =
+    private suspend fun executeSafely(ctx: Context, action: Action, wakeHoldSeconds: Int, task: Task? = null): ActionResult =
         try {
-            execute(ctx, action, wakeHoldSeconds)
+            execute(ctx, action, wakeHoldSeconds, task)
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
@@ -141,7 +154,7 @@ object CoreActions {
             ActionResult(StepStatus.FAILED, e.message ?: e.javaClass.simpleName)
         }
 
-    private suspend fun execute(ctx: Context, action: Action, holdSeconds: Int): ActionResult {
+    private suspend fun execute(ctx: Context, action: Action, holdSeconds: Int, task: Task?): ActionResult {
         when (action.type) {
             ActionType.WAKE_SCREEN -> return wakeScreen(ctx, holdSeconds)
             ActionType.LAUNCH_APP -> return launchApp(ctx, action, holdSeconds)
@@ -159,7 +172,7 @@ object CoreActions {
                     notifications.getNotificationChannel("autopilot_task")?.importance == NotificationManager.IMPORTANCE_NONE
                 )
                     return ActionResult(StepStatus.RESTRICTED, "系统已关闭应用通知")
-                notify(ctx, action.message)
+                notify(ctx, Template.render(action.message, Template.varsFrom(ctx, task ?: Task(name = ""))))
             }
             ActionType.BEEP_VIBRATE -> {
                 @Suppress("DEPRECATION")

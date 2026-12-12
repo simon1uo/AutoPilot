@@ -17,6 +17,16 @@ class AlarmReceiver : BroadcastReceiver() {
             logger.info("AlarmReceiver", "Ignored alarm taskId=$id")
             return
         }
+        if (task.onceAt > 0) {
+            // 一次性任务：取消残留闹钟（用 disabled 副本触发 cancel，不改仓储状态），立即入队执行；
+            // 执行完成后由 CoreActions 将该任务 enabled 置 false 并保存，避免残留。
+            // 注意：不能在此处先把 enabled 置 false 再入队 —— TaskRunnerService 会跳过
+            // source=SCHEDULED 且 enabled=false 的任务，导致一次性动作永不执行。
+            Scheduler.schedule(ctx, task.copy(enabled = false))
+            logger.info("AlarmReceiver", "Received once taskId=$id scheduledAt=$scheduledAt")
+            TaskRunnerService.enqueue(ctx, id, "SCHEDULED", scheduledAt)
+            return
+        }
         val next = Scheduler.schedule(ctx, task)
         logger.info("AlarmReceiver", "Received taskId=$id scheduledAt=$scheduledAt next=$next")
         TaskRunnerService.enqueue(ctx, id, "SCHEDULED", scheduledAt)

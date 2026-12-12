@@ -33,7 +33,10 @@ import androidx.core.graphics.drawable.toBitmap
 import io.github.simon1uo.autopilot.engine.CoreActions
 import io.github.simon1uo.autopilot.engine.Scheduler
 import io.github.simon1uo.autopilot.engine.HolidayCalendar
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,10 +83,18 @@ fun TaskEditScreen(
 ) {
     val c = LocalAutoColors.current
     var name by rememberSaveable { mutableStateOf(initial.name) }
-    var hour by rememberSaveable { mutableStateOf(initial.hour.coerceIn(0, 23)) }
-    var minute by rememberSaveable { mutableStateOf(initial.minute.coerceIn(0, 59)) }
+    val initialOnceZdt = if (initial.onceAt > 0) Instant.ofEpochMilli(initial.onceAt).atZone(ZoneId.systemDefault()) else null
+    var hour by rememberSaveable { mutableStateOf(initialOnceZdt?.hour ?: initial.hour.coerceIn(0, 23)) }
+    var minute by rememberSaveable { mutableStateOf(initialOnceZdt?.minute ?: initial.minute.coerceIn(0, 59)) }
     var days by rememberSaveable { mutableStateOf(List(7) { initial.daysOfWeek.getOrNull(it) == true }) }
-    var intervalMode by rememberSaveable { mutableStateOf(initial.intervalMinutes > 0) }
+    var intervalMode by rememberSaveable { mutableStateOf(initial.intervalMinutes > 0 && initial.onceAt <= 0L) }
+    var onceMode by rememberSaveable { mutableStateOf(initial.onceAt > 0) }
+    var onceEpochDay by rememberSaveable {
+        mutableLongStateOf(
+            if (initial.onceAt > 0) Instant.ofEpochMilli(initial.onceAt).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+            else LocalDate.now().toEpochDay()
+        )
+    }
     var intervalText by rememberSaveable { mutableStateOf(initial.intervalMinutes.takeIf { it > 0 }?.toString().orEmpty()) }
     val items = rememberSaveable(saver = actionItemsSaver) { initial.actions.toItems() }
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -100,6 +111,7 @@ fun TaskEditScreen(
     var saving by remember { mutableStateOf(false) }
     var validation by remember { mutableStateOf<String?>(null) }
     var showTimePicker by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
     var showAddSheet by remember { mutableStateOf(false) }
     var editingUid by remember { mutableStateOf<Long?>(null) }
     val listState = rememberLazyListState()
@@ -108,8 +120,11 @@ fun TaskEditScreen(
     var draggingUid by remember { mutableStateOf<Long?>(null) }
     var dragOffset by remember { mutableStateOf(0f) }
     val interval = if (intervalMode) intervalText.toIntOrNull() ?: 0 else 0
+    val onceAtMillis = if (onceMode)
+        LocalDate.ofEpochDay(onceEpochDay).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    else 0L
     val draft = initial.copy(
-        name = name, hour = hour, minute = minute, daysOfWeek = days, intervalMinutes = interval,
+        name = name, hour = hour, minute = minute, daysOfWeek = days, intervalMinutes = interval, onceAt = onceAtMillis,
         actions = items.toActions(), retryCount = retryCount, continueOnError = continueOnError,
         wakeHoldSeconds = wakeHold,
         weekPeriod = WeekPeriod.entries.getOrElse(periodIndex) { WeekPeriod.WEEKLY },
@@ -121,7 +136,7 @@ fun TaskEditScreen(
 
     fun requestBack() {
         if (saving) return
-        if (draft != initial || intervalMode != (initial.intervalMinutes > 0)) showDiscard = true
+        if (draft != initial || intervalMode != (initial.intervalMinutes > 0 && initial.onceAt <= 0L) || onceMode != (initial.onceAt > 0)) showDiscard = true
         else onCancel()
     }
     BackHandler(enabled = active) { requestBack() }
@@ -130,9 +145,10 @@ fun TaskEditScreen(
         val bad = items.firstOrNull { it.action.type == ActionType.LAUNCH_APP && it.action.packageName.isBlank() }
         val windowSpan = ((endHour * 60 + endMinute) - (hour * 60 + minute)).let { if (it < 0) it + 24 * 60 else it }
         validation = when {
+            onceMode && onceAtMillis <= System.currentTimeMillis() -> "一次性触发时间必须在未来"
             intervalMode && interval <= 0 -> "请输入大于 0 的间隔分钟数"
-            !intervalMode && randomWindow && windowSpan == 0 -> "随机区间的开始与结束时间不能相同"
-            !intervalMode && periodIndex == 0 && days.none { it } -> "固定时间模式至少选择一天"
+            !intervalMode && !onceMode && randomWindow && windowSpan == 0 -> "随机区间的开始与结束时间不能相同"
+            !intervalMode && !onceMode && periodIndex == 0 && days.none { it } -> "固定时间模式至少选择一天"
             items.isEmpty() -> "请至少添加一个动作"
             bad != null -> "请为启动 App 动作选择目标"
             else -> null
@@ -185,8 +201,13 @@ fun TaskEditScreen(
 
                 item { FieldLabel("调度模式") }
                 item {
-                    Segments(listOf("固定时间", "间隔循环"), if (intervalMode) 1 else 0) {
-                        intervalMode = it == 1
+                    Segments(listOf("固定时间", "间隔循环", "一次性"), when {
+                        onceMode -> 2
+                        intervalMode -> 1
+                        else -> 0
+                    }) { idx ->
+                        intervalMode = idx == 1
+                        onceMode = idx == 2
                         validation = null
                     }
                 }
@@ -202,6 +223,28 @@ fun TaskEditScreen(
                                     label = { Text(label) })
                             }
                         }
+                    }
+                } else if (onceMode) {
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedButton(onClick = { showDatePicker = true }, shape = RoundedCornerShape(14.dp)) {
+                                Icon(Icons.Outlined.CalendarMonth, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(LocalDate.ofEpochDay(onceEpochDay).toString(), fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(onClick = { showTimePicker = true }, shape = RoundedCornerShape(14.dp)) {
+                                Icon(Icons.Outlined.Schedule, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(String.format("%02d:%02d", hour, minute), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    item {
+                        Text(
+                            "将在 " + LocalDate.ofEpochDay(onceEpochDay).toString() + " " +
+                                String.format("%02d:%02d", hour, minute) + " 触发一次；触发后自动停用。一次性与间隔/大小周互斥。",
+                            color = c.textTertiary, style = MaterialTheme.typography.labelSmall,
+                        )
                     }
                 } else {
                     item {
@@ -397,6 +440,11 @@ fun TaskEditScreen(
     )
     if (showTimePicker) TimePickerDialog(hour, minute, { h, m -> hour = h; minute = m; showTimePicker = false }, { showTimePicker = false })
     if (showEndPicker) TimePickerDialog(endHour, endMinute, { h, m -> endHour = h; endMinute = m; showEndPicker = false }, { showEndPicker = false })
+    if (showDatePicker) OnceDatePickerDialog(
+        initialEpochDay = onceEpochDay,
+        onConfirm = { day -> onceEpochDay = day; showDatePicker = false; validation = null },
+        onDismiss = { showDatePicker = false },
+    )
     if (showAddSheet) AddActionSheet(
         onPick = { type -> addAction(type); showAddSheet = false },
         onDismiss = { showAddSheet = false },
@@ -571,7 +619,11 @@ fun ActionConfigDialog(action: Action, wakeHoldSeconds: Int, onSave: (Action) ->
                             ToggleChip("关闭", !current.turnOn) { current = current.copy(turnOn = false) }
                         }
                     }
-                    ActionType.NOTIFY -> NeonTextField(current.message, { current = current.copy(message = it) }, "通知内容")
+                    ActionType.NOTIFY -> {
+                        NeonTextField(current.message, { current = current.copy(message = it) }, "通知内容")
+                        Text("可用变量：{time} {date} {weekday} {battery} {charging} {task}",
+                            color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                    }
                     ActionType.LAUNCH_APP -> {
                         OutlinedButton(onClick = { showAppPicker = true }, modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent)) {
@@ -644,6 +696,28 @@ fun TimePickerDialog(hour: Int, minute: Int, onConfirm: (Int, Int) -> Unit, onDi
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OnceDatePickerDialog(initialEpochDay: Long, onConfirm: (Long) -> Unit, onDismiss: () -> Unit) {
+    val c = LocalAutoColors.current
+    val initialMillis = LocalDate.ofEpochDay(initialEpochDay).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val state = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                val millis = state.selectedDateMillis
+                if (millis != null) {
+                    onConfirm(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay())
+                }
+            }) { Text("确定", color = c.accent, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消", color = c.textSecondary) } },
+    ) {
+        DatePicker(state = state)
     }
 }
 

@@ -36,6 +36,10 @@ data class Task(
     val randomWindow: Boolean = false,
     val windowEndHour: Int = 0,
     val windowEndMinute: Int = 0,
+    /* 间隔循环锚点（epoch 毫秒）；0 表示用任务 id 作锚，避免累计漂移 */
+    val intervalAnchorMillis: Long = 0L,
+    /* 一次性触发时刻（epoch 毫秒）；0 表示非一次性 */
+    val onceAt: Long = 0L,
 ) {
     val hasAnyDay: Boolean get() = daysOfWeek.any { it }
     val isAlternating: Boolean get() = weekPeriod == WeekPeriod.ALTERNATING

@@ -48,3 +48,12 @@
 | 19 | PATCH 合并 | 浅合并，仅覆盖出现的键；`id`/`order` 忽略；`actions` 整体替换 |
 | 20 | 请求体上限 | 1 MiB，超出返回 413 |
 | 21 | 版本 | v0.7.0（versionCode 8） |
+## v0.8.0 可靠性优先 P0（2026-12）
+| # | 项目 | 决定 |
+|---|------|------|
+| 22 | 间隔漂移修正 | 以 `intervalAnchorMillis`（默认 0→用任务 id）为锚做绝对对齐 `anchor + k*interval`，无累计漂移 |
+| 23 | 一次性触发 | `Task.onceAt`（epoch ms），触发后自动 `enabled=false`；onceAt 必须未来 |
+| 24 | 变量占位符 | 纯函数 `Template.render`，token `{time}{date}{weekday}{battery}{charging}{task}`，大小写不敏感、未知原样，仅用于文本类动作 |
+| 25 | 可靠性自检 | `ReliabilityAdvisor` 汇总可查项；厂商私有权限一律 UNKNOWN + 文字/深链引导，best-effort 回退应用详情页 |
+| 26 | 导出到文件 | SAF `CreateDocument`，导出 `{schemaVersion:1,exportedAt,app,tasks}`；导入兼容旧纯数组 |
+| 27 | 版本 | v0.8.0（versionCode 9） |
