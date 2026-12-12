@@ -49,3 +49,11 @@ cd app
 
 - F-Droid 默认会用**它自己的 key** 重新签名，导致 F-Droid 版与 GitHub 版签名不同、不能互相覆盖。
 - 想让全渠道同一签名：在 fdroiddata 元数据里做可复现构建，并填 `AllowedAPKSigningKeys: <你的证书 SHA-256 指纹>`（`apksigner verify --print-certs` 可拿到）。
+
+## 6. AutoPilot 官方签名证书（v0.6.0 起）
+
+- Subject DN：CN=Simon Luo, O=AutoPilot, C=CN
+- SHA-256 指纹：00:09:97:F3:7E:54:8B:D9:B6:11:E3:DF:67:C7:08:E5:4F:BF:4B:E3:72:18:84:57:B2:12:87:83:27:35:46:2C
+- 有效期：2026-12-12 ~ 2054-04-29（RSA 4096）
+- 私钥/keystore 仅保存在发布者离线环境；CI 通过 KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD Secrets 注入。
+- 校验：apksigner verify --print-certs 输出的 SHA-256 应与上面一致。

@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write   # Sigstore cosign keyless (OIDC)
 
 jobs:
   release:
@@ -76,6 +77,19 @@ jobs:
           cp "$DBG" "out/AutoPilot-${TAG}-debug.apk"
           ls -la out/
 
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign artifacts with cosign (keyless)
+        run: |
+          set -e
+          shopt -s nullglob
+          for apk in out/*.apk; do
+            echo "Signing $apk"
+            cosign sign-blob --yes --bundle "${apk}.cosign.bundle" "$apk"
+          done
+          ls -la out/
+
       - name: Extract changelog for this version
         id: changelog
         run: |
@@ -89,6 +103,6 @@ jobs:
         with:
           name: AutoPilot ${{ github.ref_name }}
           body_path: release_notes.md
-          files: out/*.apk
+          files: out/*
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
