@@ -1,6 +1,7 @@
 package io.github.simon1uo.autopilot
 
 import android.app.Application
+import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.BackupManager
 import io.github.simon1uo.autopilot.data.SettingsStore
 import io.github.simon1uo.autopilot.data.TaskRepository
@@ -23,6 +24,12 @@ class AutoPilotApp : Application() {
             runCatching {
                 if (SettingsStore(instance).autoBackup) BackupManager(instance).backup(tasks)
             }
+        }
+        // v1.0.0 崩溃兜底：未捕获异常先落本地诊断日志，再交回系统默认处理（不上报、不外传）。
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching { AppLogger(this).error("Crash", "Uncaught in ${thread.name}: ${throwable.stackTraceToString()}") }
+            previousHandler?.uncaughtException(thread, throwable)
         }
     }
     companion object {

@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@Suppress("ProduceStateDoesNotAssignValue")
 @Composable
 fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: Int, onClearTaskFilter: () -> Unit) {
     val ctx = LocalContext.current

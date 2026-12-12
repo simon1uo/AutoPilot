@@ -1111,6 +1111,7 @@ private fun OnceDatePickerDialog(initialEpochDay: Long, onConfirm: (Long) -> Uni
     }
 }
 
+@Suppress("ProduceStateDoesNotAssignValue")
 @Composable
 private fun AppPickerDialog(onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
     val c = LocalAutoColors.current

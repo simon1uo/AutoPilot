@@ -29,6 +29,14 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./app/gradlew
 
+      - name: Unit tests (gate)
+        working-directory: ./app
+        run: ./gradlew :app:testDirectDebugUnitTest --no-daemon --stacktrace
+
+      - name: Lint (gate)
+        working-directory: ./app
+        run: ./gradlew :app:lintDirectDebug --no-daemon --stacktrace
+
       - name: Build debug APK
         working-directory: ./app
         run: ./gradlew assembleDebug --no-daemon --stacktrace

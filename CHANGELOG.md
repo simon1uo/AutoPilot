@@ -5,6 +5,22 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-12
+
+首个稳定发布里程碑。
+
+### Added
+- 崩溃兜底：全局未捕获异常写入本地诊断日志（不上报、不外传）。
+- 全字段序列化回归测试 `TaskSerializationTest`（覆盖调度/条件/事件/变量/标签/新动作字段与旧 JSON 默认值）。
+- CI 门禁：单元测试与 Lint（abortOnError）必过；release 走 lintVital。
+
+### Changed
+- 版本号 1.0.0（versionCode 16）。
+
+### Known limitations（backlog）
+- 完整英文界面字符串抽取；
+- 桌面小组件 AppWidget。
+
 ## [0.10.0] - 2026-12-12
 
 ### Added

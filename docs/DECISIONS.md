@@ -107,3 +107,14 @@
 ### backlog
 - 完整英文界面字符串抽取（Compose 硬编码文案迁移到 strings.xml 并按 Locale 切换）。
 - 桌面小组件 AppWidget。
+## v1.0.0 稳定化发布（2026-12）
+| # | 项目 | 决定 |
+|---|------|------|
+| 56 | 崩溃兜底 | 全局未捕获异常写本地诊断日志，不上报、不外传 |
+| 57 | CI 门禁 | 单测 + Lint（abortOnError）必过；release 走 lintVital |
+| 58 | 回归 | 新增全字段序列化回归 TaskSerializationTest |
+| 59 | 版本 | v1.0.0（versionCode 16） |
+
+### backlog（v1.0.x）
+- 完整英文界面字符串抽取；
+- 桌面小组件 AppWidget。
