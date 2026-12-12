@@ -80,6 +80,8 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
     var importSource by remember { mutableStateOf(false) }
     var clearTasks by remember { mutableStateOf(false) }
     var testingNotification by remember { mutableStateOf(false) }
+    var tileTaskId by remember { mutableStateOf(store.tileTaskId) }
+    var tilePicker by remember { mutableStateOf(false) }
     // 本机备份：backupTick 作为「上次备份」刷新依赖
     var backupTick by remember { mutableIntStateOf(0) }
     var backupChoices by remember { mutableStateOf<List<BackupManager.BackupEntry>?>(null) }
@@ -182,6 +184,15 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                         }
                     }
                     ThemeModeRow(ctx)
+                    val tileName = remember(tileTaskId, refresh) {
+                        if (tileTaskId <= 0) null
+                        else runCatching { TaskRepository(ctx).load().firstOrNull { it.id == tileTaskId }?.name }.getOrNull()
+                    }
+                    ActionRow(
+                        Icons.Outlined.Widgets,
+                        "快捷设置磁贴",
+                        tileName?.let { "当前触发任务：$it" } ?: "未设置…用磁贴一键触发指定任务",
+                    ) { tilePicker = true }
                 }
                 Spacer(Modifier.height(16.dp))
 
@@ -368,6 +379,50 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
         confirmButton = { TextButton(onClick = { clearTasks = false; vm.clearTasks() }) { Text("清空任务", color = c.danger) } },
         dismissButton = { TextButton(onClick = { clearTasks = false }) { Text("取消") } },
     )
+    if (tilePicker) {
+        val tileTasks = remember(tilePicker) { TaskRepository(ctx).load() }
+        AlertDialog(
+            onDismissRequest = { tilePicker = false },
+            title = { Text("选择磁贴触发的任务") },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    if (tileTasks.isEmpty()) {
+                        Text("暂无任务，请先创建任务", color = c.textTertiary, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        tileTasks.forEach { t ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    store.tileTaskId = t.id
+                                    tileTaskId = t.id
+                                    tilePicker = false
+                                }.padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(t.name, color = c.textPrimary)
+                                    Text(
+                                        if (t.enabled) "已启用" else "已停用",
+                                        color = c.textTertiary, style = MaterialTheme.typography.labelSmall,
+                                    )
+                                }
+                                if (t.id == tileTaskId) {
+                                    Icon(Icons.Outlined.CheckCircle, null, tint = c.accent, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.tileTaskId = 0L
+                    tileTaskId = 0L
+                    tilePicker = false
+                }) { Text("清除", color = c.danger) }
+            },
+            dismissButton = { TextButton(onClick = { tilePicker = false }) { Text("取消") } },
+        )
+    }
     backupChoices?.let { list ->
         AlertDialog(
             onDismissRequest = { backupChoices = null },

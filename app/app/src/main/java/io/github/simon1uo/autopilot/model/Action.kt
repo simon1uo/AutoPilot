@@ -34,6 +34,8 @@ data class Action(
     /* 拨号/短信 */
     val phoneNumber: String = "",
     val smsText: String = "",
+    /* HTTP 请求响应写入的变量名（配合 {var:key} 使用） */
+    val varName: String = "",
 ) {
     companion object {
         fun wake() = Action(type = ActionType.WAKE_SCREEN)

@@ -37,6 +37,21 @@ import org.json.JSONObject
  */
 private const val MAX_BODY = 1024L * 1024
 
+private const val OPENAPI_JSON = """{
+  "openapi": "3.0.0",
+  "info": { "title": "AutoPilot", "version": "0.9.2" },
+  "paths": {
+    "/api/health": { "get": { "summary": "Health check" } },
+    "/api/tasks": { "get": { "summary": "List tasks" }, "post": { "summary": "Create task" } },
+    "/api/tasks/{id}": { "get": { "summary": "Get task" }, "put": { "summary": "Replace task" }, "patch": { "summary": "Patch task" }, "delete": { "summary": "Delete task" } },
+    "/api/tasks/{id}/trigger": { "post": { "summary": "Trigger task" } },
+    "/api/tasks/{id}/toggle": { "post": { "summary": "Toggle task" } },
+    "/api/history": { "get": { "summary": "History" } },
+    "/api/logs": { "get": { "summary": "Logs" } },
+    "/api/hook/{token}/{id}": { "get": { "summary": "Webhook trigger" }, "post": { "summary": "Webhook trigger" } }
+  }
+}"""
+
 class HttpServerService : Service() {
     data class State(val port: Int? = null, val error: String? = null)
 
@@ -130,11 +145,27 @@ class HttpServerService : Service() {
             val logger = AppLogger(ctx)
             logger.info(TAG, "$method $uri")
             val token = SettingsStore(ctx).httpToken
-            if (token.isNotBlank() && uri != "/api/health" && !authorized(session, token))
+            if (token.isNotBlank() && uri != "/api/health" && !uri.startsWith("/api/hook/") && !authorized(session, token))
                 return json(401, """{"error":"unauthorized"}""")
             return try {
                 when {
                     uri == "/api/health" -> json(200, """{"ok":true,"app":"AutoPilot"}""")
+                    uri == "/api/openapi.json" && method == Method.GET -> json(200, OPENAPI_JSON)
+                    uri.matches(Regex("/api/hook/[^/]+/[0-9]+")) && (method == Method.GET || method == Method.POST) -> {
+                        val segments = uri.split("/")
+                        val hookToken = segments[3]
+                        val id = segments[4].toLong()
+                        val configured = SettingsStore(ctx).httpToken
+                        if (configured.isNotBlank() && hookToken != configured) {
+                            json(401, """{"error":"unauthorized"}""")
+                        } else {
+                            val t = repo.load().firstOrNull { it.id == id }
+                            if (t != null) {
+                                TaskRunnerService.enqueue(ctx, id, "WEBHOOK")
+                                json(200, """{"status":"triggered"}""")
+                            } else json(404, """{"error":"not found"}""")
+                        }
+                    }
                     uri == "/api/history" && method == Method.GET -> {
                         val limit = session.parameters["limit"]?.firstOrNull()?.toIntOrNull() ?: 50
                         json(200, json.encodeToString(HistoryRepository(ctx).load().take(limit.coerceIn(0, 200))))
@@ -169,6 +200,11 @@ class HttpServerService : Service() {
                             Scheduler.schedule(ctx, updated)
                             json(200, json.encodeToString(updated))
                         } else json(404, """{"error":"not found"}""")
+                    }
+                    uri.matches(Regex("/api/tasks/[0-9]+")) && method == Method.GET -> {
+                        val id = uri.split("/").last().toLong()
+                        val t = repo.load().firstOrNull { it.id == id }
+                        if (t != null) json(200, json.encodeToString<Task>(t)) else json(404, """{"error":"not found"}""")
                     }
                     uri.matches(Regex("/api/tasks/\\d+")) && method == Method.DELETE -> {
                         val id = uri.split("/").last().toLong()

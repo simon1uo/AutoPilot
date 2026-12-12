@@ -138,6 +138,9 @@ fun TaskEditScreen(
     var trialRunning by remember { mutableStateOf(false) }
     var trialFailure by remember { mutableStateOf<String?>(null) }
     var trialResult by remember { mutableStateOf<List<StepLogEntry>?>(null) }
+    // 任务变量（键值对行编辑，供动作引用）
+    val varRows = remember { mutableStateListOf<Pair<String, String>>().apply { addAll(initial.variables.toList()) } }
+    var tagsText by rememberSaveable { mutableStateOf(initial.tags.joinToString(",")) }
 
     // 拖拽状态（仅作用于动作列表的拖拽手柄）
     var draggingUid by remember { mutableStateOf<Long?>(null) }
@@ -168,6 +171,8 @@ fun TaskEditScreen(
         triggerType = if (eventTrigger) TriggerType.EVENT else TriggerType.TIME,
         eventType = if (eventTrigger) eventType else null,
         eventThreshold = if (eventTrigger && eventType == EventType.BATTERY_LEVEL) (thresholdText.toIntOrNull() ?: 0) else 0,
+        variables = varRows.filter { it.first.isNotBlank() }.toMap(),
+        tags = tagsText.split(",").map { it.trim() }.filter { it.isNotBlank() },
     )
 
     fun requestBack() {
@@ -541,6 +546,55 @@ fun TaskEditScreen(
                             }
                         }
                     }
+                }
+
+                item {
+                    Spacer(Modifier.height(6.dp))
+                    FieldLabel("任务变量")
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (varRows.isEmpty()) {
+                            Text("暂无变量，可添加供动作引用的键值对", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                        }
+                        varRows.forEachIndexed { idx, row ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(Modifier.weight(1f)) {
+                                    NeonTextField(row.first, { v -> varRows[idx] = v to row.second }, "键")
+                                }
+                                Box(Modifier.weight(1f)) {
+                                    NeonTextField(row.second, { v -> varRows[idx] = row.first to v }, "值")
+                                }
+                                IconButton(onClick = { varRows.removeAt(idx) }) {
+                                    Icon(Icons.Outlined.Close, "删除变量", tint = c.textTertiary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { varRows.add("" to "") },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent),
+                        ) {
+                            Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("添加变量", fontWeight = FontWeight.Bold)
+                        }
+                        Text("键名非空才会保存；重复键以后出现的值为准。", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+
+                item {
+                    Spacer(Modifier.height(6.dp))
+                    FieldLabel("标签")
+                }
+                item {
+                    NeonTextField(tagsText, { tagsText = it }, "逗号分隔，如：晨间,打卡")
+                    Spacer(Modifier.height(4.dp))
+                    Text("多个标签用英文逗号分隔，用于列表标签筛选。", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                 }
 
                 item {

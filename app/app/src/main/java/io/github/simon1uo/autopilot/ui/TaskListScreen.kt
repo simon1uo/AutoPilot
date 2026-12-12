@@ -33,7 +33,7 @@ import io.github.simon1uo.autopilot.model.StepStatus
 import io.github.simon1uo.autopilot.model.Task
 import io.github.simon1uo.autopilot.ui.theme.*
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TaskListScreen(
     vm: TaskViewModel,
@@ -54,6 +54,8 @@ fun TaskListScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var showFilter by rememberSaveable { mutableStateOf(false) }
     var showOnlyEnabled by rememberSaveable { mutableStateOf(false) }
+    val allTags = remember(tasks) { tasks.flatMap { it.tags }.distinct() }
+    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var selectionMode by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<Long>() }
     var refreshing by remember { mutableStateOf(false) }
@@ -66,10 +68,11 @@ fun TaskListScreen(
     }
     val scope = rememberCoroutineScope()
 
-    val filtered = remember(tasks, query, showOnlyEnabled) {
+    val filtered = remember(tasks, query, showOnlyEnabled, selectedTag) {
         tasks.filter { t ->
             (query.isBlank() || t.name.contains(query, true) || t.actions.any { it.appLabel.contains(query, true) }) &&
-            (!showOnlyEnabled || t.enabled)
+            (!showOnlyEnabled || t.enabled) &&
+            (selectedTag.let { tag -> tag == null || t.tags.contains(tag) })
         }
     }
 
@@ -147,6 +150,34 @@ fun TaskListScreen(
                                 selected = false, onClick = { showOnlyEnabled = false; query = "" },
                                 label = { Text("清除", fontSize = 12.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = c.card, labelColor = c.textSecondary,
+                                ),
+                            )
+                        }
+                    }
+                }
+                if (allTags.isNotEmpty()) {
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FilterChip(
+                            selected = selectedTag == null,
+                            onClick = { selectedTag = null },
+                            label = { Text("全部", fontSize = 12.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = c.accent, selectedLabelColor = c.onAccent,
+                                containerColor = c.card, labelColor = c.textSecondary,
+                            ),
+                        )
+                        allTags.forEach { tag ->
+                            FilterChip(
+                                selected = selectedTag == tag,
+                                onClick = { selectedTag = if (selectedTag == tag) null else tag },
+                                label = { Text(tag, fontSize = 12.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = c.accent, selectedLabelColor = c.onAccent,
                                     containerColor = c.card, labelColor = c.textSecondary,
                                 ),
                             )

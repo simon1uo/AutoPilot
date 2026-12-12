@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-12
+
+### Added
+- 任务级变量与标签：`Task.variables`（键值，通知文本用 `{var:key}` 引用；HTTP 请求动作可通过 `varName` 把响应写入运行期变量）、`Task.tags`（列表按标签筛选）。
+- HTTP 集成：`GET/POST /api/hook/{token}/{id}` webhook 触发（路径 token 校验，免 Bearer 闸门）、`GET /api/tasks/{id}` 单任务查询、`GET /api/openapi.json` 最小 OpenAPI 文档。
+- QS 磁贴：`QuickTileService` 一键触发设置里指定的任务。（桌面小组件 AppWidget 列入后续 backlog。）
+
 ## [0.9.1] - 2026-12-12
 
 ### Added

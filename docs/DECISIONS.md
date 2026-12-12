@@ -86,3 +86,11 @@
 | 42 | 接收器 | 开机/充电用 manifest（BootReceiver/PowerReceiver）；电量/WiFi/屏幕用按需 EventMonitorService |
 | 43 | 可靠性边界 | 事件受 Doze/厂商杀后台影响，可靠性低于时间触发；无事件任务不常驻 |
 | 44 | 版本 | v0.9.1（versionCode 13） |
+## v0.9.2 集成与变量（2026-12）
+| # | 项目 | 决定 |
+|---|------|------|
+| 45 | 任务变量 | Task.variables Map，Template {var:key} 引用；HTTP 请求经 Action.varName 写入运行期变量 |
+| 46 | 标签 | Task.tags，列表按标签筛选 |
+| 47 | HTTP 集成 | webhook /api/hook/{token}/{id}（路径 token 校验）、单任务 GET、OpenAPI |
+| 48 | QS 磁贴 | QuickTileService 触发 SettingsStore.tileTaskId；AppWidget 列入 backlog |
+| 49 | 版本 | v0.9.2（versionCode 14） |

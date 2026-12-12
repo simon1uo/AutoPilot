@@ -70,4 +70,9 @@ class SettingsStore(ctx: Context) {
     var lastInspectNeed: Int
         get() = sp.getInt("last_inspect_need", 0)
         set(v) = sp.edit().putInt("last_inspect_need", v).apply()
+
+    /** 快捷设置磁贴要触发的任务 id；0 = 未设置。 */
+    var tileTaskId: Long
+        get() = sp.getLong("tile_task_id", 0L)
+        set(v) = sp.edit().putLong("tile_task_id", v).apply()
 }

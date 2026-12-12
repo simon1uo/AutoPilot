@@ -62,6 +62,7 @@ object CoreActions {
         val steps = mutableListOf<StepLogEntry>()
         var aborted = false
         logger.info(TAG, "Started taskId=${task.id} source=$triggerSource scheduledAt=$scheduledAt")
+        val runtimeVars = task.variables.toMutableMap()
 
         // 前置条件：全部启用条件均满足才执行后续动作。
         if (task.conditions.any { it.enabled }) {
@@ -97,7 +98,7 @@ object CoreActions {
                     var outcome: ActionResult
                     do {
                         attempts++
-                        outcome = executeSafely(ctx, action, task.wakeHoldSeconds, task)
+                        outcome = executeSafely(ctx, action, task.wakeHoldSeconds, task, runtimeVars)
                         if (!outcome.retryable || attempts == maxAttempts) break
                         logger.warn(TAG, "Retry taskId=${task.id} step=$index attempt=$attempts: ${outcome.detail}")
                         delay(1_000)
@@ -155,7 +156,7 @@ object CoreActions {
         }
         val settings = SettingsStore(ctx)
         if (settings.notifyOnTaskRun) {
-            runCatching { notify(ctx, Template.render("任务「${task.name}」$message", Template.varsFrom(ctx, task)), runNotification = true, sound = settings.notifySound, taskId = task.id) }
+            runCatching { notify(ctx, Template.render("任务「${task.name}」$message", Template.varsFrom(ctx, task).copy(variables = runtimeVars)), runNotification = true, sound = settings.notifySound, taskId = task.id) }
                 .onFailure { logger.warn(TAG, "Task completion notification failed: ${it.message}") }
         }
         entry
@@ -170,9 +171,9 @@ object CoreActions {
                 SystemClock.elapsedRealtime() - startedAt, if (action.enabled) 1 else 0, result.detail)
         }
 
-    private suspend fun executeSafely(ctx: Context, action: Action, wakeHoldSeconds: Int, task: Task? = null): ActionResult =
+    private suspend fun executeSafely(ctx: Context, action: Action, wakeHoldSeconds: Int, task: Task? = null, vars: MutableMap<String,String> = mutableMapOf()): ActionResult =
         try {
-            execute(ctx, action, wakeHoldSeconds, task)
+            execute(ctx, action, wakeHoldSeconds, task, vars)
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
@@ -181,7 +182,7 @@ object CoreActions {
             ActionResult(StepStatus.FAILED, e.message ?: e.javaClass.simpleName)
         }
 
-    private suspend fun execute(ctx: Context, action: Action, holdSeconds: Int, task: Task?): ActionResult {
+    private suspend fun execute(ctx: Context, action: Action, holdSeconds: Int, task: Task?, vars: MutableMap<String,String>): ActionResult {
         when (action.type) {
             ActionType.WAKE_SCREEN -> return wakeScreen(ctx, holdSeconds)
             ActionType.LAUNCH_APP -> return launchApp(ctx, action, holdSeconds)
@@ -199,7 +200,7 @@ object CoreActions {
                     notifications.getNotificationChannel("autopilot_task")?.importance == NotificationManager.IMPORTANCE_NONE
                 )
                     return ActionResult(StepStatus.RESTRICTED, "系统已关闭应用通知")
-                notify(ctx, Template.render(action.message, Template.varsFrom(ctx, task ?: Task(name = ""))), taskId = task?.id)
+                notify(ctx, Template.render(action.message, Template.varsFrom(ctx, task ?: Task(name = "")).copy(variables = vars)), taskId = task?.id)
             }
             ActionType.BEEP_VIBRATE -> {
                 @Suppress("DEPRECATION")
@@ -208,7 +209,7 @@ object CoreActions {
                 ctx.getSystemService(AudioManager::class.java).playSoundEffect(AudioManager.FX_KEY_CLICK)
             }
             ActionType.OPEN_URL -> return openUrl(ctx, action)
-            ActionType.HTTP_REQUEST -> return httpRequest(ctx, action)
+            ActionType.HTTP_REQUEST -> return httpRequest(ctx, action, vars)
             ActionType.DND -> return setDnd(ctx, action)
             ActionType.MEDIA_CONTROL -> return mediaControl(ctx, action)
             ActionType.DIAL_SMS -> return dialSms(ctx, action)
@@ -291,7 +292,7 @@ object CoreActions {
         }
     }
 
-    private suspend fun httpRequest(ctx: Context, action: Action): ActionResult {
+    private suspend fun httpRequest(ctx: Context, action: Action, vars: MutableMap<String,String>): ActionResult {
         val url = action.url.trim()
         if (url.isBlank()) return ActionResult(StepStatus.FAILED, "未配置 URL")
         val scheme = runCatching { Uri.parse(url).scheme?.lowercase() }.getOrNull()
@@ -324,6 +325,7 @@ object CoreActions {
                 val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
                 conn.disconnect()
                 val snippet = body.replace("\n", " ").take(512)
+                if (action.varName.isNotBlank()) vars[action.varName] = snippet
                 ActionResult(detail = "HTTP $code $snippet".trim())
             } catch (e: Exception) {
                 ActionResult(StepStatus.FAILED, e.message ?: e.javaClass.simpleName)

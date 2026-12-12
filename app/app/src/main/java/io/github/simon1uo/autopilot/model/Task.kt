@@ -54,6 +54,10 @@ data class Task(
     val eventType: EventType? = null,
     /* 事件阈值（如电量百分比） */
     val eventThreshold: Int = 0,
+    /* 任务级变量，模板中通过 {var:key} 引用；旧 JSON 无该字段时默认空 */
+    val variables: Map<String, String> = emptyMap(),
+    /* 标签，用于分类/筛选；旧 JSON 无该字段时默认空 */
+    val tags: List<String> = emptyList(),
 ) {
     val hasAnyDay: Boolean get() = daysOfWeek.any { it }
     val isAlternating: Boolean get() = weekPeriod == WeekPeriod.ALTERNATING

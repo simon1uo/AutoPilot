@@ -20,6 +20,7 @@ object Template {
         val charging: Boolean?,
         val taskName: String,
         val zone: ZoneId = ZoneId.systemDefault(),
+        val variables: Map<String, String> = emptyMap(),
     )
 
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
@@ -31,7 +32,12 @@ object Template {
         if (text.isEmpty()) return text
         val zdt = Instant.ofEpochMilli(vars.timeMillis).atZone(vars.zone)
         return tokenRegex.replace(text) { match ->
-            when (match.groupValues[1].lowercase(Locale.ROOT)) {
+            val group = match.groupValues[1]
+            // {var:key}：大小写不敏感前缀 var:，key 原样保留大小写
+            if (group.length >= 4 && group.regionMatches(0, "var:", 0, 4, ignoreCase = true)) {
+                return@replace vars.variables[group.substring(4)] ?: match.value
+            }
+            when (group.lowercase(Locale.ROOT)) {
                 "time" -> zdt.format(timeFormatter)
                 "date" -> zdt.format(dateFormatter)
                 "weekday" -> weekdayNames.getOrElse(zdt.dayOfWeek.value - 1) { "" }
@@ -58,6 +64,7 @@ object Template {
             batteryPercent = percent,
             charging = charging,
             taskName = task.name,
+            variables = task.variables,
         )
     }
 }

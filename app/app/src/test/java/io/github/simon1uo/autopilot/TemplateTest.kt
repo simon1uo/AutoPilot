@@ -13,12 +13,14 @@ class TemplateTest {
         battery: Int? = 66,
         charging: Boolean? = true,
         taskName: String = "晨间任务",
+        variables: Map<String, String> = emptyMap(),
     ) = Template.Vars(
         timeMillis = LocalDateTime.of(2026, 12, 7, 9, 5, 30).atZone(zone).toInstant().toEpochMilli(),
         batteryPercent = battery,
         charging = charging,
         taskName = taskName,
         zone = zone,
+        variables = variables,
     )
 
     @Test
@@ -51,6 +53,28 @@ class TemplateTest {
         assertEquals("周一", Template.render("{WeekDay}", v))
         assertEquals("66%", Template.render("{BATTERY}", v))
         assertEquals("晨间任务", Template.render("{TaSk}", v))
+    }
+
+    @Test
+    fun rendersTaskVariable() {
+        val v = vars(variables = mapOf("key" to "值"))
+        assertEquals("值", Template.render("{var:key}", v))
+        assertEquals("前值后", Template.render("前{var:key}后", v))
+    }
+
+    @Test
+    fun missingVariableTokenIsKeptVerbatim() {
+        val v = vars(variables = mapOf("other" to "x"))
+        assertEquals("{var:key}", Template.render("{var:key}", v))
+    }
+
+    @Test
+    fun variablePrefixIsCaseInsensitiveButKeyPreservesCase() {
+        val v = vars(variables = mapOf("Key" to "大小写值"))
+        assertEquals("大小写值", Template.render("{VAR:Key}", v))
+        assertEquals("大小写值", Template.render("{Var:Key}", v))
+        // key 大小写敏感：小写 key 不存在时原样保留
+        assertEquals("{var:key}", Template.render("{var:key}", v))
     }
 
     @Test

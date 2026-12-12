@@ -120,5 +120,15 @@
             android:name=".control.HttpServerService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- 快捷设置磁贴：一键触发指定任务 -->
+        <service
+            android:name=".engine.QuickTileService"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
