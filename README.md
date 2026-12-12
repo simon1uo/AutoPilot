@@ -1,11 +1,10 @@
 <div align="center">
 
-<img src="docs/icon-512.png" width="120" alt="AutoPilot icon" />
+<img src="docs/icon-512.png" width="120" alt="AutoPilot 图标" />
 
 # AutoPilot
 
-**极简 Android 自动化 · 定时 → 唤醒屏幕 → 编排动作**  
-*Minimal Android automation — scheduled wake + action sequences*
+**极简 Android 自动化 · 定时 → 唤醒屏幕 → 编排动作**
 
 [![CI](https://github.com/simon1uo/AutoPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/simon1uo/AutoPilot/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/simon1uo/AutoPilot?include_prereleases&sort=semver)](https://github.com/simon1uo/AutoPilot/releases)
@@ -13,114 +12,61 @@
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-D6FF3F.svg)](#)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white)](#)
 
-[中文](#中文) · [English](#english) · [截图](#截图--screenshots) · [贡献](CONTRIBUTING.md) · [发布](RELEASE.md) · [隐私](PRIVACY.md)
+**[简体中文](README.md)** · [English](README.en.md) · [截图](#截图--screenshots) · [贡献](CONTRIBUTING.md) · [发布](RELEASE.md) · [隐私](PRIVACY.md)
 
 </div>
 
 ---
 
-## 中文
+AutoPilot 是一款**开源、免费、无订阅**的轻量 Android 自动化工具，只专注一件简单的事：
+**在指定时间自动唤醒屏幕，并按顺序执行一串动作**（打开 App、调音量、等待、发通知……）。
 
-AutoPilot 是一款**开源、免费、无订阅**的轻量 Android 自动化工具。它专注于一件简单的事：
-**在指定时间自动唤醒屏幕，并按顺序执行一串动作**（打开 App、调音量、等待、发通知等）。
+所有数据仅保存在本地设备，不上传、不追踪、无广告（见[隐私政策](PRIVACY.md)）。
 
-所有数据仅保存在本地设备，不上传、不追踪、无广告（见 [隐私政策](PRIVACY.md)）。
+## 目录
 
-### 功能
-- **任务列表**：启停 / 立即执行 / 删除
-- **定时规则**：每天 HH:mm + 选星期几，或「每 N 分钟/小时」重复
-- **多动作序列**：一个任务可编排多个动作，按顺序执行，支持添加 / 删除 / 排序
-  - 动作类型：唤醒屏幕 · 启动 App · 等待 · 调节音量 · WiFi 开关 · 蓝牙开关 · 发送通知 · 提示音/震动
-- **到点执行**：精确闹钟唤醒（可在待机中触发）→ 按序列执行动作
-- **内建 HTTP 控制服务**（默认 :8080）：脚本化增删改查、立即执行
-- **ADB 直通**：`am broadcast` 命令控制，测试无需手动点屏幕
-- **权限中心**：集中检测并引导精确闹钟 / 通知 / 电池优化白名单 / 通知使用权
-- **版本更新检查**：GitHub 最新版本对比，设置页手动检查 + 启动自动检查（可开关）
-- **执行历史**：记录每次任务执行结果与逐步明细
-- **交互增强**：动作拖拽手柄排序、下拉刷新、搜索、批量多选、任务克隆
-- **开机自动恢复**所有任务
-- **多主题**：深色 / 纯黑 AMOLED / 浅色 / 跟随系统（Material 3）
+- [功能特性](#功能特性)
+- [截图](#截图--screenshots)
+- [下载](#下载)
+- [快速上手](#快速上手)
+- [构建](#构建)
+- [HTTP 控制 API](#http-控制-api)
+- [ADB 直通](#adb-直通)
+- [数据与隐私](#数据与隐私)
+- [技术栈](#技术栈)
+- [项目结构](#项目结构)
+- [贡献与许可](#贡献与许可)
 
-### 下载
-前往 [Releases](https://github.com/simon1uo/AutoPilot/releases) 下载最新 APK。
+## 功能特性
 
-### 构建
-```bash
-# 需要 JDK 21 + Android SDK (build-tools 35+, platform 36)
-export JAVA_HOME=/path/to/jdk-21
-export ANDROID_HOME=$HOME/Library/Android/sdk
-cd app
-./gradlew assembleDirectDebug     # 或 assembleFossDebug / assembleDirectRelease
-adb install -r app/build/outputs/apk/direct/debug/app-direct-debug.apk
-```
+**调度**
+- 固定时间：每天 `HH:mm`，可勾选星期几
+- 间隔重复：每 N 分钟 / 小时循环
+- 大小周交替：大周周一~周六、小周周一~周五逐周轮换，可指定参考周锚定
+- 中国工作日：内置 2025–2027 法定节假日 / 调休数据，节假日跳过、调休照常，未覆盖年份按工作日兜底
+- 时间区间随机：在 `开始–结束` 分钟级窗口内，按「任务 + 日期」确定性抽取执行时刻（支持跨午夜）
+- 精确闹钟唤醒，可穿透 Doze 待机；开机自动恢复全部任务
 
-### HTTP 控制 API
-服务默认在 `http://<手机IP>:8080`（App 在前台时自动启动）：
+**动作序列**
+- 一个任务可编排多个动作，按顺序执行，支持添加 / 删除 / 拖拽手柄排序 / 单步启停与试运行
+- 8 种动作类型：唤醒屏幕 · 启动 App · 等待 · 调节音量 · WiFi 开关 · 蓝牙开关 · 发送通知 · 提示音/震动
 
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| GET | `/api/health` | 健康检查 |
-| GET | `/api/tasks` | 列出所有任务 |
-| POST | `/api/tasks` | 新建任务（body 为 Task JSON） |
-| POST | `/api/tasks/{id}/trigger` | 立即执行 |
-| POST | `/api/tasks/{id}/toggle` | 启停切换 |
-| DELETE | `/api/tasks/{id}` | 删除 |
+**执行与记录**
+- 定时、手动、HTTP、ADB 触发共用前台串行队列：唤醒跳板 → 启动重试 → 失败可继续或中止
+- 结构化执行历史：记录触发来源、调度漂移、设备环境与逐步结果，兼容旧历史格式
+- 滚动诊断日志，可复制或分享
 
-### ADB 直通
-```bash
-# 列出任务
-adb shell am broadcast -a io.github.simon1uo.autopilot.CONTROL \
-  -n io.github.simon1uo.autopilot/.control.ControlReceiver --es cmd list
-# 立即执行
-adb shell am broadcast -a io.github.simon1uo.autopilot.CONTROL \
-  -n io.github.simon1uo.autopilot/.control.ControlReceiver --es cmd trigger --el id <id>
-```
+**交互与设置**
+- 任务列表：就绪度提示、模板、正在执行与最近结果、搜索、仅启用筛选、下拉刷新
+- 批量多选（启用 / 停用 / 删除）、任务克隆、删除撤销
+- 权限中心：一键检测并引导精确闹钟 / 通知 / 电池优化白名单 / 通知使用权 / 悬浮窗
+- 数据管理：JSON 导入 / 导出、清空
+- 多主题：深色 / 纯黑 AMOLED / 浅色 / 跟随系统（Material 3）
+- 版本更新：对比 GitHub 最新版本，启动自动检查 + 手动检查（`direct` 渠道支持应用内自更新）
 
-### 技术栈
-Kotlin · Jetpack Compose · MVVM · NanoHTTPD · kotlinx.serialization · minSdk 26 / targetSdk 36
-
----
-
-## English
-
-AutoPilot is an **open-source, free, no-subscription** lightweight Android automation tool.
-It focuses on one simple job: **wake the screen at a scheduled time and run a sequence of actions**
-(launch an app, set volume, wait, send a notification, and more).
-
-All data stays on your device — no upload, no tracking, no ads (see [Privacy Policy](PRIVACY.md)).
-
-### Features
-- **Task list** — enable/disable, run now, delete
-- **Scheduling** — daily HH:mm with weekday selection, or repeat every N minutes/hours
-- **Multi-action sequences** — chain multiple actions per task, executed in order; add / delete / reorder
-  - Action types: Wake screen · Launch app · Wait · Set volume · Wi-Fi toggle · Bluetooth toggle · Notify · Beep/vibrate
-- **Fire on time** — exact alarm wake-up (works in Doze) → run the sequence
-- **Built-in HTTP control server** (default :8080) — CRUD + trigger from scripts
-- **ADB control** — drive it via `am broadcast`, no tapping needed for tests
-- **Permissions center** — check & guide exact alarm / notifications / battery optimization whitelist / notification access
-- **Update check** — compare with the latest GitHub release; manual check + optional auto-check on launch
-- **Execution history** — record each run's result and per-step detail
-- **Interaction** — long-press drag reorder, pull-to-refresh, search, batch multi-select, clone
-- **Restores all tasks on boot**
-- **Minimal black & white + neon green** UI (Material 3)
-
-### Download
-Grab the latest APK from [Releases](https://github.com/simon1uo/AutoPilot/releases).
-
-### Build
-```bash
-# Requires JDK 21 + Android SDK (build-tools 35+, platform 36)
-export JAVA_HOME=/path/to/jdk-21
-export ANDROID_HOME=$HOME/Library/Android/sdk
-cd app
-./gradlew assembleDirectDebug     # 或 assembleFossDebug / assembleDirectRelease
-adb install -r app/build/outputs/apk/direct/debug/app-direct-debug.apk
-```
-
-### Tech stack
-Kotlin · Jetpack Compose · MVVM · NanoHTTPD · kotlinx.serialization · minSdk 26 / targetSdk 36
-
----
+**控制通道**
+- 内建 HTTP 控制服务（默认 `:8080`），脚本化增删改查与立即执行
+- ADB `am broadcast` 命令直通，测试无需手动点屏
 
 ## 截图 / Screenshots
 
@@ -132,10 +78,98 @@ Kotlin · Jetpack Compose · MVVM · NanoHTTPD · kotlinx.serialization · minSd
 
 </div>
 
----
+## 下载
 
-## License
-[MIT](LICENSE) © 2026 simon1uo · 第三方开源许可见 [LICENSES.md](LICENSES.md)
+前往 [Releases](https://github.com/simon1uo/AutoPilot/releases) 下载最新 APK。
+稳定版为 `direct` 渠道（带应用内自更新），每个 APK 附带 Sigstore cosign 供应链签名（`.cosign.bundle`）。
 
-## Contributing
-见 [CONTRIBUTING.md](CONTRIBUTING.md)（Conventional Commits + SemVer）· See CONTRIBUTING.md
+## 快速上手
+
+1. 安装并打开 App，在「设置 → 权限中心」依次完成**精确闹钟 / 通知 / 电池优化白名单**等授权。
+2. 新建任务：选择触发时间（或间隔 / 大小周 / 中国工作日 / 随机窗口）。
+3. 在「动作序列」中添加动作，例如「唤醒屏幕 → 启动 App → 等待 → 调节音量」，拖动排序并配置参数。
+4. 保存并启用。到点后自动唤醒屏幕并按顺序执行；执行结果可在「历史」中查看。
+
+## 构建
+
+需要 **JDK 21** 与 Android SDK（`platform 36`、`build-tools 35.0.0`）：
+
+```bash
+export JAVA_HOME=/path/to/jdk-21
+export ANDROID_HOME=$HOME/Library/Android/sdk   # 按本机 SDK 路径调整
+cd app
+
+./gradlew assembleDirectDebug     # direct 渠道 Debug；正式包用 assembleDirectRelease
+# 或 foss 渠道：assembleFossDebug / assembleFossRelease（无自更新，供 F-Droid / 商店）
+
+adb install -r app/build/outputs/apk/direct/debug/app-direct-debug.apk
+```
+
+## HTTP 控制 API
+
+服务默认监听 `http://<手机IP>:8080`，App 启动后自动运行（可在设置中开关并自定义端口）。
+所有响应均为 `application/json`。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/health` | 健康检查 |
+| GET | `/api/tasks` | 列出所有任务 |
+| POST | `/api/tasks` | 新建任务（body 为 Task JSON） |
+| POST | `/api/tasks/{id}/trigger` | 立即执行 |
+| POST | `/api/tasks/{id}/toggle` | 启停切换 |
+| DELETE | `/api/tasks/{id}` | 删除 |
+| GET | `/api/history?limit=50` | 执行历史（最多 200 条） |
+| GET | `/api/logs?lines=200` | 最近诊断日志 |
+
+```bash
+# 列出任务
+curl http://<手机IP>:8080/api/tasks
+# 立即执行 id=123 的任务
+curl -X POST http://<手机IP>:8080/api/tasks/123/trigger
+```
+
+## ADB 直通
+
+```bash
+# 列出任务
+adb shell am broadcast -a io.github.simon1uo.autopilot.CONTROL \
+  -n io.github.simon1uo.autopilot/.control.ControlReceiver --es cmd list
+# 立即执行
+adb shell am broadcast -a io.github.simon1uo.autopilot.CONTROL \
+  -n io.github.simon1uo.autopilot/.control.ControlReceiver --es cmd trigger --el id <id>
+# 新建任务（唤醒屏幕 + 启动指定 App）
+adb shell am broadcast -a io.github.simon1uo.autopilot.CONTROL \
+  -n io.github.simon1uo.autopilot/.control.ControlReceiver --es cmd create \
+  --es name "起床" --ei hour 7 --ei minute 0 --es pkg com.android.chrome
+```
+
+## 数据与隐私
+
+- 任务、历史与设置仅保存在本机应用私有目录，不上传、不追踪、无广告、无第三方分析 SDK。
+- 唯一联网行为来自你主动开启的版本检查与内建 HTTP 服务（仅局域网监听）。
+- 卸载即删除全部本地数据。详见[隐私政策](PRIVACY.md)与[第三方许可](LICENSES.md)。
+
+## 技术栈
+
+Kotlin · Jetpack Compose · MVVM · NanoHTTPD · kotlinx.serialization · minSdk 26 / targetSdk 36
+
+## 项目结构
+
+```text
+app/                                   # Android 工程（Gradle wrapper 位于 app/）
+  app/src/main/java/io/github/simon1uo/autopilot/
+    ui/                                # Compose 界面（任务列表 / 编辑 / 设置 / 历史）
+    engine/                            # 调度、任务执行、权限、更新检查
+    model/                             # Task / Action / HistoryEntry 数据模型
+    data/                              # 原子 JSON 持久化、设置、日志
+    control/                           # HTTP 服务与 ADB 广播接收器
+docs/                                  # 图标、截图、签名 / 发布 / 决策文档
+```
+
+## 贡献与许可
+
+- 提交与分支规范见 [CONTRIBUTING.md](CONTRIBUTING.md)（Conventional Commits + SemVer）。
+- 发包流程见 [RELEASE.md](RELEASE.md)，签名说明见 [docs/SIGNING.md](docs/SIGNING.md)。
+- 项目采用 [MIT](LICENSE) 许可 © 2026 simon1uo，第三方开源许可见 [LICENSES.md](LICENSES.md)。
+
+> 本文档提供中英两个版本，修改时请同步更新 [README.md](README.md) 与 [README.en.md](README.en.md)。
