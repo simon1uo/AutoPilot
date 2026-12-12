@@ -33,6 +33,7 @@ import io.github.simon1uo.autopilot.control.HttpServerService
 import io.github.simon1uo.autopilot.data.BackupManager
 import io.github.simon1uo.autopilot.data.SettingsStore
 import io.github.simon1uo.autopilot.data.TaskRepository
+import io.github.simon1uo.autopilot.engine.EventMonitorService
 import io.github.simon1uo.autopilot.engine.Permissions
 import io.github.simon1uo.autopilot.engine.ReliabilityAdvisor
 import io.github.simon1uo.autopilot.engine.UpdateChecker
@@ -46,6 +47,7 @@ import io.github.simon1uo.autopilot.engine.CoreActions
 import io.github.simon1uo.autopilot.model.Action
 import io.github.simon1uo.autopilot.model.StepStatus
 import io.github.simon1uo.autopilot.model.Task
+import io.github.simon1uo.autopilot.model.TriggerType
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.security.SecureRandom
@@ -167,6 +169,18 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                 SettingsSection("通用") {
                     ToggleRow("开机自启", "重启后自动恢复所有任务", store.autoStartOnBoot) { store.autoStartOnBoot = it }
                     ToggleRow("新任务默认启用", "新建任务时默认开启", store.newTaskEnabledByDefault) { store.newTaskEnabledByDefault = it }
+                    ToggleRow(
+                        "事件触发监听",
+                        "存在事件任务时前台监听（耗电略增，可靠性低于时间触发）",
+                        store.eventMonitorEnabled,
+                    ) {
+                        store.eventMonitorEnabled = it
+                        runCatching {
+                            if (it && TaskRepository(ctx).load().any { t -> t.triggerType == TriggerType.EVENT })
+                                EventMonitorService.start(ctx)
+                            else EventMonitorService.stop(ctx)
+                        }
+                    }
                     ThemeModeRow(ctx)
                 }
                 Spacer(Modifier.height(16.dp))

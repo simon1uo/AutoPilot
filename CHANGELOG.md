@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-12
+
+### Added
+- 事件触发标准集：`TriggerType`/`EventType`，Task 增 triggerType/eventType/eventThreshold；开机完成（BootReceiver）、充电/断电（新增 PowerReceiver）通过 manifest 接收；电量阈值穿越 / WiFi 连断 / 屏幕亮灭 由按需启动的 `EventMonitorService`（前台低优先级通知）监听，仅当存在事件任务且用户开启时运行；设置项「事件触发监听」默认开。UI 标注事件触发可靠性低于时间触发。
+
 ## [0.9.0] - 2026-12-12
 
 ### Added

@@ -11,6 +11,7 @@ import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.RuntimeStateRepository
 import io.github.simon1uo.autopilot.data.TaskRepository
 import io.github.simon1uo.autopilot.model.Task
+import io.github.simon1uo.autopilot.model.TriggerType
 import io.github.simon1uo.autopilot.model.WeekPeriod
 import java.time.Instant
 import java.time.LocalDate
@@ -96,6 +97,8 @@ object Scheduler {
     fun nextTriggerMillis(task: Task): Long? = computeNextTriggerMillis(task, System.currentTimeMillis())
 
     fun computeNextTriggerMillis(task: Task, nowMillis: Long): Long? {
+        // 事件任务不排时间闹钟。
+        if (task.triggerType == TriggerType.EVENT) return null
         // 受临时暂停影响：最早可触发时刻至少晚于 now 与 pausedUntil。
         val floor = maxOf(nowMillis, task.pausedUntil)
         // 一次性任务：仅在未来触发一次，过期/暂停/超出生效窗口即不再触发。

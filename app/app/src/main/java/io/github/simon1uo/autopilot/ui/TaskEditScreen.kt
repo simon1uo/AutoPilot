@@ -123,6 +123,9 @@ fun TaskEditScreen(
     var showDiscard by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var validation by remember { mutableStateOf<String?>(null) }
+    var eventTrigger by rememberSaveable { mutableStateOf(initial.triggerType == TriggerType.EVENT) }
+    var eventType by rememberSaveable { mutableStateOf(initial.eventType ?: EventType.BOOT) }
+    var thresholdText by rememberSaveable { mutableStateOf((if (initial.eventThreshold > 0) initial.eventThreshold else 20).toString()) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showAddSheet by remember { mutableStateOf(false) }
@@ -162,6 +165,9 @@ fun TaskEditScreen(
         activeFrom = activeFromMillis,
         activeUntil = activeUntilMillis,
         conditions = conditions,
+        triggerType = if (eventTrigger) TriggerType.EVENT else TriggerType.TIME,
+        eventType = if (eventTrigger) eventType else null,
+        eventThreshold = if (eventTrigger && eventType == EventType.BATTERY_LEVEL) (thresholdText.toIntOrNull() ?: 0) else 0,
     )
 
     fun requestBack() {
@@ -175,6 +181,7 @@ fun TaskEditScreen(
         val bad = items.firstOrNull { it.action.type == ActionType.LAUNCH_APP && it.action.packageName.isBlank() }
         val windowSpan = ((endHour * 60 + endMinute) - (hour * 60 + minute)).let { if (it < 0) it + 24 * 60 else it }
         validation = when {
+            eventTrigger && eventType == EventType.BATTERY_LEVEL && (thresholdText.toIntOrNull() ?: 0) <= 0 -> "请填写大于 0 的电量阈值"
             activeFromMillis > 0 && activeUntilMillis > 0 && activeUntilMillis < activeFromMillis -> "生效截止不能早于起始"
             pausedUntilMillis > 0 && pausedUntilMillis <= System.currentTimeMillis() -> "临时暂停时间必须在未来"
             onceMode && onceAtMillis <= System.currentTimeMillis() -> "一次性触发时间必须在未来"
@@ -255,6 +262,36 @@ fun TaskEditScreen(
                 item { FieldLabel("任务名称") }
                 item { NeonTextField(name, { name = it }, "给任务起个名字") }
 
+                item { FieldLabel("触发方式") }
+                item {
+                    Segments(listOf("时间触发", "事件触发"), if (eventTrigger) 1 else 0) { idx ->
+                        eventTrigger = idx == 1
+                        validation = null
+                    }
+                }
+                if (eventTrigger) {
+                    item { FieldLabel("事件类型") }
+                    item {
+                        Segments(EventType.entries.map { it.label }, EventType.entries.indexOf(eventType)) { idx ->
+                            eventType = EventType.entries[idx]
+                            validation = null
+                        }
+                    }
+                    if (eventType == EventType.BATTERY_LEVEL) {
+                        item { FieldLabel("电量阈值（%）") }
+                        item {
+                            NeonTextField(thresholdText, { thresholdText = it.filter(Char::isDigit); validation = null },
+                                "电量阈值", KeyboardType.Number)
+                        }
+                        item {
+                            Text("电量低于该值时触发。", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    item {
+                        Text("事件触发不需要时间与周期设置。", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                if (!eventTrigger) {
                 item { FieldLabel("调度模式") }
                 item {
                     Segments(listOf("固定时间", "间隔循环", "一次性"), when {
@@ -432,6 +469,7 @@ fun TaskEditScreen(
                         Text("仅在生效区间内触发；临时暂停到此日结束前不再触发。", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                     }
                 }
+                }  // end if (!eventTrigger)
 
                 item {
                     Spacer(Modifier.height(6.dp))

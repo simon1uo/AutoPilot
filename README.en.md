@@ -47,6 +47,7 @@ All data stays on your device — no upload, no tracking, no ads (see the [Priva
 - Random time window: pick an execution time within a minute-level `start–end` window, deterministically per task + date (cross-midnight supported)
 - One-shot schedule: fire once at a chosen date-time, then auto-disable
 - Task-level active window & temporary pause: set an active date range or pause until a date; no triggers while paused/out of window
+- Event triggers: boot / power connect·disconnect / battery threshold crossing / Wi-Fi connect·disconnect / screen on·off (subject to Doze / OEM limits; less reliable than time triggers)
 - Exact-alarm wake-up that pierces Doze; restores all tasks on boot
 
 **Action sequences**

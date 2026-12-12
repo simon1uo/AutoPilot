@@ -48,15 +48,25 @@ data class Task(
     val activeUntil: Long = 0L,
     /* 前置条件，全部满足才执行；旧 JSON 无该字段时默认空 */
     val conditions: List<Condition> = emptyList(),
+    /* 触发方式：时间 / 事件（旧 JSON 无该字段时按时间触发） */
+    val triggerType: TriggerType = TriggerType.TIME,
+    /* 事件类型（仅事件触发使用） */
+    val eventType: EventType? = null,
+    /* 事件阈值（如电量百分比） */
+    val eventThreshold: Int = 0,
 ) {
     val hasAnyDay: Boolean get() = daysOfWeek.any { it }
     val isAlternating: Boolean get() = weekPeriod == WeekPeriod.ALTERNATING
     val isCnWorkday: Boolean get() = weekPeriod == WeekPeriod.CN_WORKDAY
-    val timeText: String get() = when {
-        intervalMinutes > 0 -> "每 ${intervalMinutes} 分钟"
-        randomWindow -> windowText()
-        else -> String.format("%02d:%02d", hour, minute)
-    }
+    val timeText: String
+        get() {
+            if (triggerType == TriggerType.EVENT) return eventType?.label ?: "事件触发"
+            return when {
+                intervalMinutes > 0 -> "每 ${intervalMinutes} 分钟"
+                randomWindow -> windowText()
+                else -> String.format("%02d:%02d", hour, minute)
+            }
+        }
 
     /** 08:10–08:15 随机；跨午夜时结束显示「次日HH:mm」。 */
     fun windowText(): String {

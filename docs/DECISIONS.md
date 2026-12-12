@@ -79,3 +79,10 @@
 | 38 | 新动作 | OPEN_URL/HTTP_REQUEST/DND/MEDIA_CONTROL/DIAL_SMS；HTTP 仅 http/https 10s 超时；短信仅打开预填不静默发送 |
 | 39 | 试运行/统计 | 整条试运行不写历史；历史统计与 CSV 导出（SAF） |
 | 40 | 版本 | v0.9.0（versionCode 12） |
+## v0.9.1 事件触发（2026-12）
+| # | 项目 | 决定 |
+|---|------|------|
+| 41 | 事件模型 | Task.triggerType(TIME/EVENT)+eventType+eventThreshold；EVENT 不排时间闹钟 |
+| 42 | 接收器 | 开机/充电用 manifest（BootReceiver/PowerReceiver）；电量/WiFi/屏幕用按需 EventMonitorService |
+| 43 | 可靠性边界 | 事件受 Doze/厂商杀后台影响，可靠性低于时间触发；无事件任务不常驻 |
+| 44 | 版本 | v0.9.1（versionCode 13） |

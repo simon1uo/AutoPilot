@@ -13,6 +13,11 @@ class SettingsStore(ctx: Context) {
         get() = sp.getBoolean("auto_start_on_boot", true)
         set(v) = sp.edit().putBoolean("auto_start_on_boot", v).apply()
 
+    /** 事件触发监听：存在事件任务时以前台服务监听系统事件。 */
+    var eventMonitorEnabled: Boolean
+        get() = sp.getBoolean("event_monitor_enabled", true)
+        set(v) = sp.edit().putBoolean("event_monitor_enabled", v).apply()
+
     var newTaskEnabledByDefault: Boolean
         get() = sp.getBoolean("new_task_enabled", true)
         set(v) = sp.edit().putBoolean("new_task_enabled", v).apply()

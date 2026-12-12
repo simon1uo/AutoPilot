@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.SettingsStore
+import io.github.simon1uo.autopilot.data.TaskRepository
+import io.github.simon1uo.autopilot.model.EventType
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -25,6 +27,10 @@ class BootReceiver : BroadcastReceiver() {
         }
         if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             runCatching { RuleInspector.notifyIfNeeded(ctx) }
+            runCatching {
+                TaskRepository(ctx).load().let { EventTrigger.matchingTasks(it, EventType.BOOT) }
+                    .forEach { TaskRunnerService.enqueue(ctx, it.id, "EVENT_BOOT") }
+            }
         }
     }
 }

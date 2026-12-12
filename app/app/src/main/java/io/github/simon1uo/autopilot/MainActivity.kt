@@ -16,7 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import io.github.simon1uo.autopilot.control.HttpServerService
 import io.github.simon1uo.autopilot.data.SettingsStore
+import io.github.simon1uo.autopilot.data.TaskRepository
 import io.github.simon1uo.autopilot.engine.AppUpdater
+import io.github.simon1uo.autopilot.engine.EventMonitorService
+import io.github.simon1uo.autopilot.model.TriggerType
 import io.github.simon1uo.autopilot.engine.UpdateChecker
 import io.github.simon1uo.autopilot.ui.AutoPilotNav
 import io.github.simon1uo.autopilot.ui.theme.AutoPilotTheme
@@ -32,6 +35,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // 应用在前台时启动内嵌 HTTP 控制服务（后台启动会被系统拒绝）
         runCatching { if (SettingsStore(this).httpAutoStart) io.github.simon1uo.autopilot.control.HttpServerService.start(this) }
+        runCatching {
+            if (SettingsStore(this).eventMonitorEnabled &&
+                TaskRepository(this).load().any { it.triggerType == TriggerType.EVENT }
+            ) EventMonitorService.start(this) else EventMonitorService.stop(this)
+        }
         ThemeState.init(this)
         val openTask = intent?.getLongExtra(EXTRA_OPEN_HISTORY_TASK_ID, 0L)?.takeIf { it > 0 }
         setContent {
