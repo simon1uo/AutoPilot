@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Top bar -->
+    <string name="te_back">Back</string>
+    <string name="te_save">Save</string>
+    <string name="te_title_new">New task</string>
+    <string name="te_title_edit">Edit task</string>
+
+    <!-- Validation -->
+    <string name="te_v_battery_threshold">Enter a battery threshold greater than 0</string>
+    <string name="te_v_active_until_before_from">The end of the active period cannot be earlier than the start</string>
+    <string name="te_v_pause_future">The temporary pause time must be in the future</string>
+    <string name="te_v_once_future">The one-time trigger time must be in the future</string>
+    <string name="te_v_interval_positive">Enter an interval in minutes greater than 0</string>
+    <string name="te_v_random_same">The start and end times of the random window cannot be the same</string>
+    <string name="te_v_need_day">Select at least one day in fixed-time mode</string>
+    <string name="te_v_need_action">Add at least one action</string>
+    <string name="te_v_launch_target">Choose a target for the Launch App action</string>
+    <string name="te_default_task_name">New task</string>
+
+    <!-- Task name -->
+    <string name="te_label_task_name">Task name</string>
+    <string name="te_hint_task_name">Give the task a name</string>
+
+    <!-- Trigger method / event -->
+    <string name="te_label_trigger_mode">Trigger method</string>
+    <string name="te_label_event_type">Event type</string>
+    <string name="te_label_battery_threshold" formatted="false">Battery threshold (%)</string>
+    <string name="te_hint_battery_threshold">Battery threshold</string>
+    <string name="te_hint_battery_desc">Triggers when the battery drops below this value.</string>
+    <string name="te_hint_event_no_schedule">Event triggers do not need time or schedule settings.</string>
+
+    <!-- Schedule mode -->
+    <string name="te_label_schedule_mode">Schedule mode</string>
+    <string name="te_mode_fixed">Fixed time</string>
+    <string name="te_mode_interval">Interval loop</string>
+    <string name="te_mode_once">One-time</string>
+    <string name="te_hint_interval_minutes">Interval in minutes</string>
+    <string name="te_chip_15min">15 min</string>
+    <string name="te_chip_30min">30 min</string>
+    <string name="te_chip_1hour">1 hour</string>
+    <string name="te_once_summary">Triggers once at %1$s %2$s; automatically disabled after triggering. One-time is mutually exclusive with interval/bi-weekly.</string>
+    <string name="te_seg_fixed_time">Fixed time</string>
+    <string name="te_seg_random_window">Random within a window</string>
+    <string name="te_button_start_time">Start %1$s</string>
+    <string name="te_button_end_time">End %1$s</string>
+    <string name="te_random_same_warning">Start and end times cannot be the same</string>
+    <string name="te_random_summary">Randomly runs between %1$s and %2$s each time</string>
+    <string name="te_cross_midnight"> (crosses midnight)</string>
+
+    <!-- Recurrence -->
+    <string name="te_label_cycle">Recurrence</string>
+    <string name="te_cycle_weekly">Weekly</string>
+    <string name="te_cycle_bigsmall">Bi-weekly</string>
+    <string name="te_cycle_cn_workday">Chinese workdays</string>
+    <string name="te_hint_bigsmall">Big week: Mon–Sat · Small week: Mon–Fri · Sunday always off</string>
+    <string name="te_label_ref_week">Reference week (this week is %1$s)</string>
+    <string name="te_week_big">Big week</string>
+    <string name="te_week_small">Small week</string>
+    <string name="te_chip_this_big">This week is a big week</string>
+    <string name="te_chip_this_small">This week is a small week</string>
+    <string name="te_hint_cn_workday">Runs on statutory workdays: public holidays are skipped, make-up workdays still run.</string>
+    <string name="te_hint_holiday_coverage">Holiday data covers %1$s; years outside that range fall back to Monday–Friday.</string>
+    <string name="te_preset_daily">Every day</string>
+    <string name="te_preset_workday">Weekdays</string>
+    <string name="te_preset_weekend">Weekend</string>
+    <string name="te_day_1">Mon</string>
+    <string name="te_day_2">Tue</string>
+    <string name="te_day_3">Wed</string>
+    <string name="te_day_4">Thu</string>
+    <string name="te_day_5">Fri</string>
+    <string name="te_day_6">Sat</string>
+    <string name="te_day_7">Sun</string>
+
+    <!-- Validity & pause -->
+    <string name="te_label_active_pause">Validity &amp; pause</string>
+    <string name="te_active_from">Start %1$s</string>
+    <string name="te_active_from_none">Active from: unlimited</string>
+    <string name="te_clear">Clear</string>
+    <string name="te_active_until">End %1$s</string>
+    <string name="te_active_until_none">Active until: unlimited</string>
+    <string name="te_paused_until">Paused until %1$s</string>
+    <string name="te_paused_until_none">Temporary pause: not set</string>
+    <string name="te_clear_pause">Clear pause</string>
+    <string name="te_hint_active_range">Triggers only within the active period; while temporarily paused, it will not trigger until the pause ends.</string>
+
+    <!-- Conditions -->
+    <string name="te_label_conditions">Only when (conditions)</string>
+    <string name="te_hint_conditions_empty">Leave empty to always satisfy</string>
+    <string name="te_cd_delete_condition">Delete condition</string>
+    <string name="te_add_condition">Add condition</string>
+
+    <!-- Task variables -->
+    <string name="te_label_variables">Task variables</string>
+    <string name="te_hint_variables_empty">No variables yet. Add key-value pairs for actions to reference.</string>
+    <string name="te_hint_key">Key</string>
+    <string name="te_hint_value">Value</string>
+    <string name="te_cd_delete_variable">Delete variable</string>
+    <string name="te_add_variable">Add variable</string>
+    <string name="te_hint_variable_note">Only non-empty keys are saved; for duplicate keys the later value wins.</string>
+
+    <!-- Tags -->
+    <string name="te_label_tags">Tags</string>
+    <string name="te_hint_tags">Comma-separated, e.g. morning,check-in</string>
+    <string name="te_hint_tags_note">Separate multiple tags with commas; used for tag filtering in the list.</string>
+
+    <!-- Action sequence -->
+    <string name="te_label_actions">Action sequence</string>
+    <string name="te_actions_count">%1$d steps · Long-press the handle to reorder</string>
+    <string name="te_add_action">Add action</string>
+    <string name="te_advanced_settings">Reliability advanced settings</string>
+    <string name="te_label_retry_count">Retries for key actions</string>
+    <string name="te_retry_0">0 times</string>
+    <string name="te_retry_1">1 time</string>
+    <string name="te_retry_2">2 times</string>
+    <string name="te_retry_3">3 times</string>
+    <string name="te_toggle_continue_on_error">Continue after a step fails</string>
+    <string name="te_toggle_continue_desc">When off, skip remaining steps after a failure</string>
+    <string name="te_label_wake_hold">Screen-on hold limit %1$d s</string>
+    <string name="te_trial_running">Trial running…</string>
+    <string name="te_trial_all">Trial run whole task</string>
+
+    <!-- Dialogs -->
+    <string name="te_discard_title">Discard unsaved changes?</string>
+    <string name="te_discard_confirm">Discard changes</string>
+    <string name="te_discard_cancel">Keep editing</string>
+    <string name="te_condition_not_met">Conditions not met</string>
+    <string name="te_got_it">Got it</string>
+    <string name="te_trial_result_title">Trial run result</string>
+    <string name="te_trial_no_actions">No enabled actions to run</string>
+    <string name="te_trial_step_line">Step %1$d: %2$s — %3$s</string>
+    <string name="te_close">Close</string>
+    <string name="te_cancel">Cancel</string>
+    <string name="te_ok">OK</string>
+
+    <!-- Action row -->
+    <string name="te_pick_target_app">Please select a target app</string>
+    <string name="te_cd_drag_sort">Drag to reorder</string>
+    <string name="te_cd_enable_action">Enable %1$s</string>
+    <string name="te_cd_delete_action">Delete</string>
+
+    <!-- Action config dialog -->
+    <string name="te_action_settings">%1$s settings</string>
+    <string name="te_hint_wait_seconds">Wait seconds</string>
+    <string name="te_volume_percent">Volume: %1$d%%</string>
+    <string name="te_toggle_on">On</string>
+    <string name="te_toggle_off">Off</string>
+    <string name="te_hint_notify_message">Notification content</string>
+    <string name="te_hint_notify_vars">Available variables: {time} {date} {weekday} {battery} {charging} {task}</string>
+    <string name="te_pick_app">Select app</string>
+    <string name="te_target_app">Target: %1$s</string>
+    <string name="te_hint_url">Link URL</string>
+    <string name="te_hint_request_url">Request URL</string>
+    <string name="te_hint_headers">Request headers (k: v per line)</string>
+    <string name="te_hint_body">Request body (POST)</string>
+    <string name="te_dnd_on">Enable DND</string>
+    <string name="te_dnd_off">Disable DND</string>
+    <string name="te_media_play_pause">Play/Pause</string>
+    <string name="te_media_next">Next</string>
+    <string name="te_media_prev">Previous</string>
+    <string name="te_hint_phone">Phone number</string>
+    <string name="te_hint_sms">SMS content (optional)</string>
+    <string name="te_hint_sms_note">SMS only opens prefilled; it is never sent silently.</string>
+    <string name="te_no_config_needed">This action needs no extra configuration</string>
+    <string name="te_cfg_pick_app">Please select an app to launch first</string>
+    <string name="te_cfg_need_phone">Please enter a phone number</string>
+    <string name="te_cfg_need_url">Please enter a request URL</string>
+    <string name="te_cfg_url_scheme">Recommended to start with http:// or https://</string>
+    <string name="te_trial_step_running">Trial running…</string>
+    <string name="te_trial_step">Trial run this step</string>
+
+    <!-- App picker -->
+    <string name="te_hint_search_app">Search apps</string>
+    <string name="te_no_app_match">No matching apps</string>
+</resources>

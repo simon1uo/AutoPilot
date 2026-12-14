@@ -29,7 +29,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.drawable.toBitmap
+import io.github.simon1uo.autopilot.R
 import io.github.simon1uo.autopilot.engine.CoreActions
 import io.github.simon1uo.autopilot.engine.evaluate
 import io.github.simon1uo.autopilot.engine.Scheduler
@@ -186,15 +188,15 @@ fun TaskEditScreen(
         val bad = items.firstOrNull { it.action.type == ActionType.LAUNCH_APP && it.action.packageName.isBlank() }
         val windowSpan = ((endHour * 60 + endMinute) - (hour * 60 + minute)).let { if (it < 0) it + 24 * 60 else it }
         validation = when {
-            eventTrigger && eventType == EventType.BATTERY_LEVEL && (thresholdText.toIntOrNull() ?: 0) <= 0 -> "请填写大于 0 的电量阈值"
-            activeFromMillis > 0 && activeUntilMillis > 0 && activeUntilMillis < activeFromMillis -> "生效截止不能早于起始"
-            pausedUntilMillis > 0 && pausedUntilMillis <= System.currentTimeMillis() -> "临时暂停时间必须在未来"
-            onceMode && onceAtMillis <= System.currentTimeMillis() -> "一次性触发时间必须在未来"
-            intervalMode && interval <= 0 -> "请输入大于 0 的间隔分钟数"
-            !intervalMode && !onceMode && randomWindow && windowSpan == 0 -> "随机区间的开始与结束时间不能相同"
-            !intervalMode && !onceMode && periodIndex == 0 && days.none { it } -> "固定时间模式至少选择一天"
-            items.isEmpty() -> "请至少添加一个动作"
-            bad != null -> "请为启动 App 动作选择目标"
+            eventTrigger && eventType == EventType.BATTERY_LEVEL && (thresholdText.toIntOrNull() ?: 0) <= 0 -> ctx.getString(R.string.te_v_battery_threshold)
+            activeFromMillis > 0 && activeUntilMillis > 0 && activeUntilMillis < activeFromMillis -> ctx.getString(R.string.te_v_active_until_before_from)
+            pausedUntilMillis > 0 && pausedUntilMillis <= System.currentTimeMillis() -> ctx.getString(R.string.te_v_pause_future)
+            onceMode && onceAtMillis <= System.currentTimeMillis() -> ctx.getString(R.string.te_v_once_future)
+            intervalMode && interval <= 0 -> ctx.getString(R.string.te_v_interval_positive)
+            !intervalMode && !onceMode && randomWindow && windowSpan == 0 -> ctx.getString(R.string.te_v_random_same)
+            !intervalMode && !onceMode && periodIndex == 0 && days.none { it } -> ctx.getString(R.string.te_v_need_day)
+            items.isEmpty() -> ctx.getString(R.string.te_v_need_action)
+            bad != null -> ctx.getString(R.string.te_v_launch_target)
             else -> null
         }
         if (validation != null) {
@@ -202,7 +204,7 @@ fun TaskEditScreen(
             return
         }
         saving = true
-        onSave(draft.copy(name = name.trim().ifBlank { "新任务" })) { saving = false }
+        onSave(draft.copy(name = name.trim().ifBlank { ctx.getString(R.string.te_default_task_name) })) { saving = false }
     }
 
     /** 添加动作：需要配置的类型自动弹出配置框；无需配置的直接加 */
@@ -229,7 +231,7 @@ fun TaskEditScreen(
             try {
                 val cond = evaluate(ctx, draft.conditions)
                 if (!cond.passed) {
-                    trialFailure = cond.failedReason ?: "条件未满足"
+                    trialFailure = cond.failedReason ?: ctx.getString(R.string.te_condition_not_met)
                     return@launch
                 }
                 val logs = mutableListOf<StepLogEntry>()
@@ -247,10 +249,10 @@ fun TaskEditScreen(
         Column(Modifier.fillMaxSize().imePadding()) {
             // Top bar
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { requestBack() }, enabled = !saving) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = c.textPrimary) }
-                Text(if (isNew) "新建任务" else "编辑任务",
+                IconButton(onClick = { requestBack() }, enabled = !saving) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.te_back), tint = c.textPrimary) }
+                Text(if (isNew) stringResource(R.string.te_title_new) else stringResource(R.string.te_title_edit),
                     color = c.textPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                IconButton(onClick = { saveTask() }, enabled = !saving) { Icon(Icons.Default.Check, "保存", tint = c.accent) }
+                IconButton(onClick = { saveTask() }, enabled = !saving) { Icon(Icons.Default.Check, stringResource(R.string.te_save), tint = c.accent) }
             }
             Hairline()
             validation?.let { message ->
@@ -264,42 +266,42 @@ fun TaskEditScreen(
                 contentPadding = PaddingValues(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item { FieldLabel("任务名称") }
-                item { NeonTextField(name, { name = it }, "给任务起个名字") }
+                item { FieldLabel(stringResource(R.string.te_label_task_name)) }
+                item { NeonTextField(name, { name = it }, stringResource(R.string.te_hint_task_name)) }
 
-                item { FieldLabel("触发方式") }
+                item { FieldLabel(stringResource(R.string.te_label_trigger_mode)) }
                 item {
-                    Segments(listOf("时间触发", "事件触发"), if (eventTrigger) 1 else 0) { idx ->
+                    Segments(listOf(triggerTypeLabel(TriggerType.TIME), triggerTypeLabel(TriggerType.EVENT)), if (eventTrigger) 1 else 0) { idx ->
                         eventTrigger = idx == 1
                         validation = null
                     }
                 }
                 if (eventTrigger) {
-                    item { FieldLabel("事件类型") }
+                    item { FieldLabel(stringResource(R.string.te_label_event_type)) }
                     item {
-                        Segments(EventType.entries.map { it.label }, EventType.entries.indexOf(eventType)) { idx ->
+                        Segments(EventType.entries.map { eventTypeLabel(it) }, EventType.entries.indexOf(eventType)) { idx ->
                             eventType = EventType.entries[idx]
                             validation = null
                         }
                     }
                     if (eventType == EventType.BATTERY_LEVEL) {
-                        item { FieldLabel("电量阈值（%）") }
+                        item { FieldLabel(stringResource(R.string.te_label_battery_threshold)) }
                         item {
                             NeonTextField(thresholdText, { thresholdText = it.filter(Char::isDigit); validation = null },
-                                "电量阈值", KeyboardType.Number)
+                                stringResource(R.string.te_hint_battery_threshold), KeyboardType.Number)
                         }
                         item {
-                            Text("电量低于该值时触发。", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(R.string.te_hint_battery_desc), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     item {
-                        Text("事件触发不需要时间与周期设置。", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.te_hint_event_no_schedule), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 if (!eventTrigger) {
-                item { FieldLabel("调度模式") }
+                item { FieldLabel(stringResource(R.string.te_label_schedule_mode)) }
                 item {
-                    Segments(listOf("固定时间", "间隔循环", "一次性"), when {
+                    Segments(listOf(stringResource(R.string.te_mode_fixed), stringResource(R.string.te_mode_interval), stringResource(R.string.te_mode_once)), when {
                         onceMode -> 2
                         intervalMode -> 1
                         else -> 0
@@ -312,11 +314,11 @@ fun TaskEditScreen(
                 if (intervalMode) {
                     item {
                         NeonTextField(intervalText, { intervalText = it.filter(Char::isDigit); validation = null },
-                            "间隔分钟数", KeyboardType.Number)
+                            stringResource(R.string.te_hint_interval_minutes), KeyboardType.Number)
                     }
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(15 to "15 分钟", 30 to "30 分钟", 60 to "1 小时").forEach { (value, label) ->
+                            listOf(15 to stringResource(R.string.te_chip_15min), 30 to stringResource(R.string.te_chip_30min), 60 to stringResource(R.string.te_chip_1hour)).forEach { (value, label) ->
                                 FilterChip(intervalText == value.toString(), onClick = { intervalText = value.toString(); validation = null },
                                     label = { Text(label) })
                             }
@@ -339,14 +341,13 @@ fun TaskEditScreen(
                     }
                     item {
                         Text(
-                            "将在 " + LocalDate.ofEpochDay(onceEpochDay).toString() + " " +
-                                String.format("%02d:%02d", hour, minute) + " 触发一次；触发后自动停用。一次性与间隔/大小周互斥。",
+                            stringResource(R.string.te_once_summary, LocalDate.ofEpochDay(onceEpochDay).toString(), String.format("%02d:%02d", hour, minute)),
                             color = c.textTertiary, style = MaterialTheme.typography.labelSmall,
                         )
                     }
                 } else {
                     item {
-                        Segments(listOf("固定时刻", "时间区间随机"), if (randomWindow) 1 else 0) {
+                        Segments(listOf(stringResource(R.string.te_seg_fixed_time), stringResource(R.string.te_seg_random_window)), if (randomWindow) 1 else 0) {
                             randomWindow = it == 1
                             if (randomWindow && endHour == 0 && endMinute == 0) {
                                 val total = (hour * 60 + minute + 5) % (24 * 60)
@@ -361,13 +362,17 @@ fun TaskEditScreen(
                             OutlinedButton(onClick = { showTimePicker = true }, shape = RoundedCornerShape(14.dp)) {
                                 Icon(Icons.Outlined.Schedule, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text((if (randomWindow) "开始 " else "") + String.format("%02d:%02d", hour, minute), fontWeight = FontWeight.Bold)
+                                Text(
+                                    if (randomWindow) stringResource(R.string.te_button_start_time, String.format("%02d:%02d", hour, minute))
+                                    else String.format("%02d:%02d", hour, minute),
+                                    fontWeight = FontWeight.Bold,
+                                )
                             }
                             if (randomWindow) {
                                 OutlinedButton(onClick = { showEndPicker = true }, shape = RoundedCornerShape(14.dp)) {
                                     Icon(Icons.Outlined.Schedule, null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("结束 " + String.format("%02d:%02d", endHour, endMinute), fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.te_button_end_time, String.format("%02d:%02d", endHour, endMinute)), fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -377,16 +382,16 @@ fun TaskEditScreen(
                             val span = ((endHour * 60 + endMinute) - (hour * 60 + minute)).let { if (it < 0) it + 24 * 60 else it }
                             val crossMidnight = endHour * 60 + endMinute <= hour * 60 + minute
                             Text(
-                                if (span == 0) "开始与结束时间不能相同"
-                                else "每次在 " + String.format("%02d:%02d", hour, minute) + "–" + String.format("%02d:%02d", endHour, endMinute) + " 内随机执行" + if (crossMidnight) "（跨午夜）" else "",
+                                if (span == 0) stringResource(R.string.te_random_same_warning)
+                                else stringResource(R.string.te_random_summary, String.format("%02d:%02d", hour, minute), String.format("%02d:%02d", endHour, endMinute)) + if (crossMidnight) stringResource(R.string.te_cross_midnight) else "",
                                 color = if (span == 0) c.danger else c.textTertiary,
                                 style = MaterialTheme.typography.labelSmall,
                             )
                         }
                     }
                     item {
-                        FieldLabel("循环周期")
-                        Segments(listOf("每周", "大小周", "中国工作日"), periodIndex) { idx ->
+                        FieldLabel(stringResource(R.string.te_label_cycle))
+                        Segments(listOf(stringResource(R.string.te_cycle_weekly), stringResource(R.string.te_cycle_bigsmall), stringResource(R.string.te_cycle_cn_workday)), periodIndex) { idx ->
                             periodIndex = idx
                             if (idx == 1 && anchorEpochDay == 0L) anchorEpochDay = LocalDate.now().toEpochDay()
                             validation = null
@@ -395,41 +400,41 @@ fun TaskEditScreen(
                     when (periodIndex) {
                         1 -> {
                             item {
-                                Text("大周：周一~周六 · 小周：周一~周五 · 周日固定休息",
+                                Text(stringResource(R.string.te_hint_bigsmall),
                                     color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                             }
                             item {
                                 val today = LocalDate.now().toEpochDay()
                                 val thisBig = Scheduler.isBigWeek(anchorEpochDay, today)
-                                FieldLabel("参考周（本周为" + (if (thisBig) "大周" else "小周") + "）")
+                                FieldLabel(stringResource(R.string.te_label_ref_week, stringResource(if (thisBig) R.string.te_week_big else R.string.te_week_small)))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(thisBig, onClick = { anchorEpochDay = today; validation = null }, label = { Text("本周为大周") })
-                                    FilterChip(!thisBig, onClick = { anchorEpochDay = today + 7; validation = null }, label = { Text("本周为小周") })
+                                    FilterChip(thisBig, onClick = { anchorEpochDay = today; validation = null }, label = { Text(stringResource(R.string.te_chip_this_big)) })
+                                    FilterChip(!thisBig, onClick = { anchorEpochDay = today + 7; validation = null }, label = { Text(stringResource(R.string.te_chip_this_small)) })
                                 }
                             }
                         }
                         2 -> {
                             item {
-                                Text("按国家法定工作日执行：法定节假日跳过，调休上班日照常。",
+                                Text(stringResource(R.string.te_hint_cn_workday),
                                     color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                             }
                             item {
-                                Text("节假日数据覆盖 " + HolidayCalendar.coverageText() + "；超出年份按周一~周五兜底。",
+                                Text(stringResource(R.string.te_hint_holiday_coverage, HolidayCalendar.coverageText()),
                                     color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                         else -> {
                             item {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf("每天" to List(7) { true }, "工作日" to List(7) { it < 5 },
-                                        "周末" to List(7) { it >= 5 }).forEach { (label, preset) ->
+                                    listOf(stringResource(R.string.te_preset_daily) to List(7) { true }, stringResource(R.string.te_preset_workday) to List(7) { it < 5 },
+                                        stringResource(R.string.te_preset_weekend) to List(7) { it >= 5 }).forEach { (label, preset) ->
                                         FilterChip(days == preset, onClick = { days = preset; validation = null }, label = { Text(label) })
                                     }
                                 }
                             }
                             item {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    listOf("一", "二", "三", "四", "五", "六", "日").forEachIndexed { index, label ->
+                                    listOf(stringResource(R.string.te_day_1), stringResource(R.string.te_day_2), stringResource(R.string.te_day_3), stringResource(R.string.te_day_4), stringResource(R.string.te_day_5), stringResource(R.string.te_day_6), stringResource(R.string.te_day_7)).forEachIndexed { index, label ->
                                         DayChip(label, days[index], Modifier.weight(1f)) {
                                             days = days.toMutableList().also { it[index] = !it[index] }
                                             validation = null
@@ -443,7 +448,7 @@ fun TaskEditScreen(
 
                 item {
                     Spacer(Modifier.height(10.dp))
-                    FieldLabel("生效与暂停")
+                    FieldLabel(stringResource(R.string.te_label_active_pause))
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -451,39 +456,39 @@ fun TaskEditScreen(
                             OutlinedButton(onClick = { showActiveFromPicker = true }, shape = RoundedCornerShape(14.dp)) {
                                 Icon(Icons.Outlined.CalendarMonth, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (activeFromEpochDay > 0) "起始 " + LocalDate.ofEpochDay(activeFromEpochDay) else "生效起始：不限", fontWeight = FontWeight.Bold)
+                                Text(if (activeFromEpochDay > 0) stringResource(R.string.te_active_from, LocalDate.ofEpochDay(activeFromEpochDay).toString()) else stringResource(R.string.te_active_from_none), fontWeight = FontWeight.Bold)
                             }
-                            if (activeFromEpochDay > 0) TextButton(onClick = { activeFromEpochDay = 0L; validation = null }) { Text("清除", color = c.textSecondary) }
+                            if (activeFromEpochDay > 0) TextButton(onClick = { activeFromEpochDay = 0L; validation = null }) { Text(stringResource(R.string.te_clear), color = c.textSecondary) }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { showActiveUntilPicker = true }, shape = RoundedCornerShape(14.dp)) {
                                 Icon(Icons.Outlined.CalendarMonth, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (activeUntilEpochDay > 0) "截止 " + LocalDate.ofEpochDay(activeUntilEpochDay) else "生效截止：不限", fontWeight = FontWeight.Bold)
+                                Text(if (activeUntilEpochDay > 0) stringResource(R.string.te_active_until, LocalDate.ofEpochDay(activeUntilEpochDay).toString()) else stringResource(R.string.te_active_until_none), fontWeight = FontWeight.Bold)
                             }
-                            if (activeUntilEpochDay > 0) TextButton(onClick = { activeUntilEpochDay = 0L; validation = null }) { Text("清除", color = c.textSecondary) }
+                            if (activeUntilEpochDay > 0) TextButton(onClick = { activeUntilEpochDay = 0L; validation = null }) { Text(stringResource(R.string.te_clear), color = c.textSecondary) }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { showPausedUntilPicker = true }, shape = RoundedCornerShape(14.dp)) {
                                 Icon(Icons.Outlined.Schedule, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (pausedUntilEpochDay > 0) "暂停至 " + LocalDate.ofEpochDay(pausedUntilEpochDay) else "临时暂停：未设置", fontWeight = FontWeight.Bold)
+                                Text(if (pausedUntilEpochDay > 0) stringResource(R.string.te_paused_until, LocalDate.ofEpochDay(pausedUntilEpochDay).toString()) else stringResource(R.string.te_paused_until_none), fontWeight = FontWeight.Bold)
                             }
-                            if (pausedUntilEpochDay > 0) TextButton(onClick = { pausedUntilEpochDay = 0L; validation = null }) { Text("清除暂停", color = c.textSecondary) }
+                            if (pausedUntilEpochDay > 0) TextButton(onClick = { pausedUntilEpochDay = 0L; validation = null }) { Text(stringResource(R.string.te_clear_pause), color = c.textSecondary) }
                         }
-                        Text("仅在生效区间内触发；临时暂停到此日结束前不再触发。", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.te_hint_active_range), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 }  // end if (!eventTrigger)
 
                 item {
                     Spacer(Modifier.height(6.dp))
-                    FieldLabel("仅当（条件）")
+                    FieldLabel(stringResource(R.string.te_label_conditions))
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (conditions.isEmpty()) {
-                            Text("留空表示总是满足", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(R.string.te_hint_conditions_empty), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                         }
                         conditions.forEachIndexed { idx, cond ->
                             Row(
@@ -491,7 +496,7 @@ fun TaskEditScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(cond.type.label(), color = c.textPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                    Text(conditionTypeLabel(cond.type), color = c.textPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                                     if (cond.type == ConditionType.BATTERY_ABOVE || cond.type == ConditionType.BATTERY_BELOW) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             OutlinedTextField(
@@ -518,7 +523,7 @@ fun TaskEditScreen(
                                     conditions = conditions.mapIndexed { i, cc -> if (i == idx) cc.copy(enabled = on) else cc }
                                 })
                                 IconButton(onClick = { conditions = conditions.filterIndexed { i, _ -> i != idx } }) {
-                                    Icon(Icons.Outlined.Close, "删除条件", tint = c.textTertiary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Close, stringResource(R.string.te_cd_delete_condition), tint = c.textTertiary, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -530,12 +535,12 @@ fun TaskEditScreen(
                             ) {
                                 Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("添加条件", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.te_add_condition), fontWeight = FontWeight.Bold)
                             }
                             DropdownMenu(expanded = showConditionMenu, onDismissRequest = { showConditionMenu = false }) {
                                 ConditionType.entries.forEach { type ->
                                     DropdownMenuItem(
-                                        text = { Text(type.label()) },
+                                        text = { Text(conditionTypeLabel(type)) },
                                         onClick = {
                                             val initValue = if (type == ConditionType.BATTERY_ABOVE || type == ConditionType.BATTERY_BELOW) 20 else 0
                                             conditions = conditions + Condition(type = type, enabled = true, value = initValue)
@@ -550,12 +555,12 @@ fun TaskEditScreen(
 
                 item {
                     Spacer(Modifier.height(6.dp))
-                    FieldLabel("任务变量")
+                    FieldLabel(stringResource(R.string.te_label_variables))
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (varRows.isEmpty()) {
-                            Text("暂无变量，可添加供动作引用的键值对", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(R.string.te_hint_variables_empty), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                         }
                         varRows.forEachIndexed { idx, row ->
                             Row(
@@ -564,13 +569,13 @@ fun TaskEditScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Box(Modifier.weight(1f)) {
-                                    NeonTextField(row.first, { v -> varRows[idx] = v to row.second }, "键")
+                                    NeonTextField(row.first, { v -> varRows[idx] = v to row.second }, stringResource(R.string.te_hint_key))
                                 }
                                 Box(Modifier.weight(1f)) {
-                                    NeonTextField(row.second, { v -> varRows[idx] = row.first to v }, "值")
+                                    NeonTextField(row.second, { v -> varRows[idx] = row.first to v }, stringResource(R.string.te_hint_value))
                                 }
                                 IconButton(onClick = { varRows.removeAt(idx) }) {
-                                    Icon(Icons.Outlined.Close, "删除变量", tint = c.textTertiary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Close, stringResource(R.string.te_cd_delete_variable), tint = c.textTertiary, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -581,28 +586,28 @@ fun TaskEditScreen(
                         ) {
                             Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("添加变量", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.te_add_variable), fontWeight = FontWeight.Bold)
                         }
-                        Text("键名非空才会保存；重复键以后出现的值为准。", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.te_hint_variable_note), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                     }
                 }
 
                 item {
                     Spacer(Modifier.height(6.dp))
-                    FieldLabel("标签")
+                    FieldLabel(stringResource(R.string.te_label_tags))
                 }
                 item {
-                    NeonTextField(tagsText, { tagsText = it }, "逗号分隔，如：晨间,打卡")
+                    NeonTextField(tagsText, { tagsText = it }, stringResource(R.string.te_hint_tags))
                     Spacer(Modifier.height(4.dp))
-                    Text("多个标签用英文逗号分隔，用于列表标签筛选。", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.te_hint_tags_note), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                 }
 
                 item {
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        FieldLabel("动作序列")
+                        FieldLabel(stringResource(R.string.te_label_actions))
                         Spacer(Modifier.weight(1f))
-                        Text("${items.size} 步 · 长按手柄拖动排序", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.te_actions_count, items.size), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                     }
                 }
 
@@ -660,24 +665,24 @@ fun TaskEditScreen(
                     ) {
                         Icon(Icons.Default.Add, null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("添加动作", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.te_add_action), fontWeight = FontWeight.Bold)
                     }
                 }
                 item {
                     TextButton(onClick = { expanded = !expanded }) {
                         Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("可靠性高级设置")
+                        Text(stringResource(R.string.te_advanced_settings))
                     }
                 }
                 if (expanded) {
                     item {
-                        FieldLabel("关键动作重试次数")
-                        Segments(listOf("0 次", "1 次", "2 次", "3 次"), retryCount.coerceIn(0, 3)) { retryCount = it }
+                        FieldLabel(stringResource(R.string.te_label_retry_count))
+                        Segments(listOf(stringResource(R.string.te_retry_0), stringResource(R.string.te_retry_1), stringResource(R.string.te_retry_2), stringResource(R.string.te_retry_3)), retryCount.coerceIn(0, 3)) { retryCount = it }
                     }
-                    item { ToggleRow("步骤失败后继续", "关闭后，失败时跳过剩余步骤", continueOnError) { continueOnError = it } }
+                    item { ToggleRow(stringResource(R.string.te_toggle_continue_on_error), stringResource(R.string.te_toggle_continue_desc), continueOnError) { continueOnError = it } }
                     item {
-                        FieldLabel("亮屏保持上限 $wakeHold 秒")
+                        FieldLabel(stringResource(R.string.te_label_wake_hold, wakeHold))
                         Slider(wakeHold.coerceIn(5, 30).toFloat(), { wakeHold = it.toInt() },
                             valueRange = 5f..30f, steps = 24)
                     }
@@ -693,7 +698,7 @@ fun TaskEditScreen(
                     ) {
                         Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(if (trialRunning) "试运行中…" else "试运行整条任务", fontWeight = FontWeight.Bold)
+                        Text(stringResource(if (trialRunning) R.string.te_trial_running else R.string.te_trial_all), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -702,9 +707,9 @@ fun TaskEditScreen(
 
     if (showDiscard) AlertDialog(
         onDismissRequest = { showDiscard = false },
-        title = { Text("放弃未保存更改？") },
-        confirmButton = { TextButton(onClick = onCancel) { Text("放弃更改", color = c.danger) } },
-        dismissButton = { TextButton(onClick = { showDiscard = false }) { Text("继续编辑") } },
+        title = { Text(stringResource(R.string.te_discard_title)) },
+        confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.te_discard_confirm), color = c.danger) } },
+        dismissButton = { TextButton(onClick = { showDiscard = false }) { Text(stringResource(R.string.te_discard_cancel)) } },
     )
     if (showTimePicker) TimePickerDialog(hour, minute, { h, m -> hour = h; minute = m; showTimePicker = false }, { showTimePicker = false })
     if (showEndPicker) TimePickerDialog(endHour, endMinute, { h, m -> endHour = h; endMinute = m; showEndPicker = false }, { showEndPicker = false })
@@ -735,23 +740,23 @@ fun TaskEditScreen(
     trialFailure?.let { reason ->
         AlertDialog(
             onDismissRequest = { trialFailure = null },
-            title = { Text("条件未满足") },
+            title = { Text(stringResource(R.string.te_condition_not_met)) },
             text = { Text(reason) },
-            confirmButton = { TextButton(onClick = { trialFailure = null }) { Text("知道了", color = c.accent) } },
+            confirmButton = { TextButton(onClick = { trialFailure = null }) { Text(stringResource(R.string.te_got_it), color = c.accent) } },
         )
     }
     trialResult?.let { logs ->
         AlertDialog(
             onDismissRequest = { trialResult = null },
-            title = { Text("试运行结果") },
+            title = { Text(stringResource(R.string.te_trial_result_title)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (logs.isEmpty()) {
-                        Text("没有启用的动作可执行", color = c.textSecondary)
+                        Text(stringResource(R.string.te_trial_no_actions), color = c.textSecondary)
                     }
                     logs.forEachIndexed { i, step ->
                         Text(
-                            "步骤 ${i + 1}：${step.label} — ${step.status.displayName()}" +
+                            stringResource(R.string.te_trial_step_line, i + 1, step.label, step.status.displayName()) +
                                 if (step.detail.isNotBlank()) " ${step.detail}" else "",
                             color = statusColor(step.status),
                             style = MaterialTheme.typography.bodySmall,
@@ -759,7 +764,7 @@ fun TaskEditScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { trialResult = null }) { Text("关闭", color = c.accent) } },
+            confirmButton = { TextButton(onClick = { trialResult = null }) { Text(stringResource(R.string.te_close), color = c.accent) } },
         )
     }
     val editingItem = items.firstOrNull { it.uid == editingUid }
@@ -863,6 +868,8 @@ fun ActionRow(
     dragHandleModifier: Modifier, modifier: Modifier = Modifier,
 ) {
     val c = LocalAutoColors.current
+    val typeLabel = actionLabel(action.type)
+    val enableCd = stringResource(R.string.te_cd_enable_action, typeLabel)
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.card).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -871,7 +878,7 @@ fun ActionRow(
         Box(
             dragHandleModifier.size(30.dp),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Outlined.DragIndicator, "拖动排序", tint = c.textTertiary, modifier = Modifier.size(20.dp)) }
+        ) { Icon(Icons.Outlined.DragIndicator, stringResource(R.string.te_cd_drag_sort), tint = c.textTertiary, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.width(8.dp))
         Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(c.cardHigh), contentAlignment = Alignment.Center) {
             Icon(action.type.iconVector(), null, tint = c.accent, modifier = Modifier.size(20.dp))
@@ -883,10 +890,10 @@ fun ActionRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(action.type.label, color = c.textPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                Text(typeLabel, color = c.textPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                 val missingTarget = action.type == ActionType.LAUNCH_APP && action.packageName.isBlank()
                 Text(
-                    if (missingTarget) "请选择目标 App" else action.summary(),
+                    if (missingTarget) stringResource(R.string.te_pick_target_app) else action.summary(),
                     color = if (missingTarget) c.danger else c.textSecondary,
                     style = MaterialTheme.typography.labelSmall,
                 )
@@ -894,9 +901,9 @@ fun ActionRow(
             Icon(Icons.Outlined.ChevronRight, null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
         }
         Switch(checked = action.enabled, onCheckedChange = onToggle,
-            modifier = Modifier.semantics { contentDescription = "启用 ${action.type.label}" })
+            modifier = Modifier.semantics { contentDescription = enableCd })
         IconButton(onClick = onDelete) {
-            Icon(Icons.Outlined.Close, "删除", tint = c.textTertiary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Outlined.Close, stringResource(R.string.te_cd_delete_action), tint = c.textTertiary, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -907,7 +914,7 @@ fun AddActionSheet(onPick: (ActionType) -> Unit, onDismiss: () -> Unit) {
     val c = LocalAutoColors.current
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.card) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
-            Text("添加动作", color = c.textPrimary, fontWeight = FontWeight.Black, fontSize = 20.sp)
+            Text(stringResource(R.string.te_add_action), color = c.textPrimary, fontWeight = FontWeight.Black, fontSize = 20.sp)
             Spacer(Modifier.height(16.dp))
             ActionType.entries.forEach { type ->
                 Row(
@@ -918,7 +925,7 @@ fun AddActionSheet(onPick: (ActionType) -> Unit, onDismiss: () -> Unit) {
                         Icon(type.iconVector(), null, tint = c.accent, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.width(14.dp))
-                    Text(type.label, color = c.textPrimary, fontWeight = FontWeight.Medium)
+                    Text(actionLabel(type), color = c.textPrimary, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -937,13 +944,13 @@ fun ActionConfigDialog(action: Action, wakeHoldSeconds: Int, onSave: (Action) ->
     Dialog(onDismissRequest = onDismiss) {
         Card(colors = CardDefaults.cardColors(containerColor = c.card), shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(action.type.label + " 设置", color = c.textPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(stringResource(R.string.te_action_settings, actionLabel(action.type)), color = c.textPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 when (action.type) {
                     ActionType.WAIT -> NeonTextField(current.waitSeconds.toString(),
                         { current = current.copy(waitSeconds = it.filter { ch -> ch.isDigit() }.toIntOrNull() ?: 0) },
-                        "等待秒数", KeyboardType.Number)
+                        stringResource(R.string.te_hint_wait_seconds), KeyboardType.Number)
                     ActionType.SET_VOLUME -> {
-                        Text("音量：${current.volumePercent}%", color = c.textSecondary)
+                        Text(stringResource(R.string.te_volume_percent, current.volumePercent), color = c.textSecondary)
                         Slider(
                             value = current.volumePercent.toFloat(), onValueChange = { current = current.copy(volumePercent = it.toInt()) },
                             valueRange = 0f..100f,
@@ -952,41 +959,41 @@ fun ActionConfigDialog(action: Action, wakeHoldSeconds: Int, onSave: (Action) ->
                     }
                     ActionType.TOGGLE_WIFI, ActionType.TOGGLE_BLUETOOTH -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ToggleChip("打开", current.turnOn) { current = current.copy(turnOn = true) }
-                            ToggleChip("关闭", !current.turnOn) { current = current.copy(turnOn = false) }
+                            ToggleChip(stringResource(R.string.te_toggle_on), current.turnOn) { current = current.copy(turnOn = true) }
+                            ToggleChip(stringResource(R.string.te_toggle_off), !current.turnOn) { current = current.copy(turnOn = false) }
                         }
                     }
                     ActionType.NOTIFY -> {
-                        NeonTextField(current.message, { current = current.copy(message = it) }, "通知内容")
-                        Text("可用变量：{time} {date} {weekday} {battery} {charging} {task}",
+                        NeonTextField(current.message, { current = current.copy(message = it) }, stringResource(R.string.te_hint_notify_message))
+                        Text(stringResource(R.string.te_hint_notify_vars),
                             color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                     }
                     ActionType.LAUNCH_APP -> {
                         OutlinedButton(onClick = { showAppPicker = true }, modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent)) {
-                            Text(if (current.appLabel.isBlank()) "选择 App" else "目标：${current.appLabel}")
+                            Text(if (current.appLabel.isBlank()) stringResource(R.string.te_pick_app) else stringResource(R.string.te_target_app, current.appLabel))
                         }
                     }
                     ActionType.OPEN_URL -> {
-                        NeonTextField(current.url, { current = current.copy(url = it) }, "链接 URL", KeyboardType.Uri)
+                        NeonTextField(current.url, { current = current.copy(url = it) }, stringResource(R.string.te_hint_url), KeyboardType.Uri)
                     }
                     ActionType.HTTP_REQUEST -> {
-                        NeonTextField(current.url, { current = current.copy(url = it) }, "请求 URL", KeyboardType.Uri)
+                        NeonTextField(current.url, { current = current.copy(url = it) }, stringResource(R.string.te_hint_request_url), KeyboardType.Uri)
                         Segments(listOf("GET", "POST"), if (current.httpMethod == "POST") 1 else 0) { idx ->
                             current = current.copy(httpMethod = if (idx == 1) "POST" else "GET")
                         }
-                        NeonMultilineField(current.httpHeaders, { current = current.copy(httpHeaders = it) }, "请求头（每行 k: v）")
+                        NeonMultilineField(current.httpHeaders, { current = current.copy(httpHeaders = it) }, stringResource(R.string.te_hint_headers))
                         if (current.httpMethod == "POST") {
-                            NeonMultilineField(current.httpBody, { current = current.copy(httpBody = it) }, "请求体 Body（POST）")
+                            NeonMultilineField(current.httpBody, { current = current.copy(httpBody = it) }, stringResource(R.string.te_hint_body))
                         }
                     }
                     ActionType.DND -> {
-                        Segments(listOf("开启勿扰", "关闭勿扰"), if (current.turnOn) 0 else 1) { idx ->
+                        Segments(listOf(stringResource(R.string.te_dnd_on), stringResource(R.string.te_dnd_off)), if (current.turnOn) 0 else 1) { idx ->
                             current = current.copy(turnOn = idx == 0)
                         }
                     }
                     ActionType.MEDIA_CONTROL -> {
-                        Segments(listOf("播放/暂停", "下一首", "上一首"), when (current.mediaCommand) {
+                        Segments(listOf(stringResource(R.string.te_media_play_pause), stringResource(R.string.te_media_next), stringResource(R.string.te_media_prev)), when (current.mediaCommand) {
                             "NEXT" -> 1
                             "PREVIOUS" -> 2
                             else -> 0
@@ -999,11 +1006,11 @@ fun ActionConfigDialog(action: Action, wakeHoldSeconds: Int, onSave: (Action) ->
                         }
                     }
                     ActionType.DIAL_SMS -> {
-                        NeonTextField(current.phoneNumber, { current = current.copy(phoneNumber = it) }, "电话号码", KeyboardType.Phone)
-                        NeonMultilineField(current.smsText, { current = current.copy(smsText = it) }, "短信内容（可选）")
-                        Text("短信仅打开预填，不会静默发送。", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                        NeonTextField(current.phoneNumber, { current = current.copy(phoneNumber = it) }, stringResource(R.string.te_hint_phone), KeyboardType.Phone)
+                        NeonMultilineField(current.smsText, { current = current.copy(smsText = it) }, stringResource(R.string.te_hint_sms))
+                        Text(stringResource(R.string.te_hint_sms_note), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                     }
-                    else -> Text("此动作无需额外配置", color = c.textTertiary)
+                    else -> Text(stringResource(R.string.te_no_config_needed), color = c.textTertiary)
                 }
                 val missingConfig = when (action.type) {
                     ActionType.LAUNCH_APP -> current.packageName.isBlank()
@@ -1014,16 +1021,16 @@ fun ActionConfigDialog(action: Action, wakeHoldSeconds: Int, onSave: (Action) ->
                 if (missingConfig) {
                     Text(
                         when (action.type) {
-                            ActionType.LAUNCH_APP -> "请先选择一个要启动的 App"
-                            ActionType.DIAL_SMS -> "请填写电话号码"
-                            else -> "请填写请求 URL"
+                            ActionType.LAUNCH_APP -> stringResource(R.string.te_cfg_pick_app)
+                            ActionType.DIAL_SMS -> stringResource(R.string.te_cfg_need_phone)
+                            else -> stringResource(R.string.te_cfg_need_url)
                         },
                         color = c.danger, style = MaterialTheme.typography.labelSmall,
                     )
                 } else if ((action.type == ActionType.OPEN_URL || action.type == ActionType.HTTP_REQUEST) &&
                     !current.url.startsWith("http://") && !current.url.startsWith("https://")
                 ) {
-                    Text("建议以 http:// 或 https:// 开头", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.te_cfg_url_scheme), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                 }
                 OutlinedButton(
                     onClick = {
@@ -1035,18 +1042,18 @@ fun ActionConfigDialog(action: Action, wakeHoldSeconds: Int, onSave: (Action) ->
                         }
                     }, enabled = !testing && !missingConfig,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (testing) "正在试运行…" else "试运行此步") }
+                ) { Text(stringResource(if (testing) R.string.te_trial_step_running else R.string.te_trial_step)) }
                 result?.let { step ->
                     Text("${step.status.displayName()} · ${step.durationMs} ms", color = statusColor(step.status),
                         style = MaterialTheme.typography.labelLarge)
                     if (step.detail.isNotBlank()) Text(step.detail, color = c.textSecondary)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("取消", color = c.textSecondary) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.te_cancel), color = c.textSecondary) }
                     TextButton(
                         onClick = { onSave(current) },
                         enabled = !missingConfig,
-                    ) { Text("确定", color = c.accent, fontWeight = FontWeight.Bold) }
+                    ) { Text(stringResource(R.string.te_ok), color = c.accent, fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -1081,8 +1088,8 @@ fun TimePickerDialog(hour: Int, minute: Int, onConfirm: (Int, Int) -> Unit, onDi
                     timeSelectorUnselectedContentColor = c.textPrimary,
                 ))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("取消", color = c.textSecondary) }
-                    TextButton(onClick = { onConfirm(state.hour, state.minute) }) { Text("确定", color = c.accent, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.te_cancel), color = c.textSecondary) }
+                    TextButton(onClick = { onConfirm(state.hour, state.minute) }) { Text(stringResource(R.string.te_ok), color = c.accent, fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -1103,9 +1110,9 @@ private fun OnceDatePickerDialog(initialEpochDay: Long, onConfirm: (Long) -> Uni
                 if (millis != null) {
                     onConfirm(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay())
                 }
-            }) { Text("确定", color = c.accent, fontWeight = FontWeight.Bold) }
+            }) { Text(stringResource(R.string.te_ok), color = c.accent, fontWeight = FontWeight.Bold) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消", color = c.textSecondary) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.te_cancel), color = c.textSecondary) } },
     ) {
         DatePicker(state = state)
     }
@@ -1135,12 +1142,12 @@ private fun AppPickerDialog(onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Card(Modifier.fillMaxWidth().fillMaxHeight(0.85f), colors = CardDefaults.cardColors(containerColor = c.card), shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text("选择 App", color = c.textPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(stringResource(R.string.te_pick_app), color = c.textPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(Modifier.height(10.dp))
-                NeonTextField(query, { query = it }, "搜索应用")
+                NeonTextField(query, { query = it }, stringResource(R.string.te_hint_search_app))
                 Spacer(Modifier.height(8.dp))
                 if (apps == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else if (filtered.isEmpty()) Text("没有匹配的应用", color = c.textSecondary)
+                else if (filtered.isEmpty()) Text(stringResource(R.string.te_no_app_match), color = c.textSecondary)
                 LazyColumn(Modifier.weight(1f)) {
                     itemsIndexed(filtered, key = { _, app -> app.pkg }) { _, e ->
                         val icon by produceState(icons[e.pkg], e.pkg) {

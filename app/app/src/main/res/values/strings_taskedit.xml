@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 顶部栏 -->
+    <string name="te_back">返回</string>
+    <string name="te_save">保存</string>
+    <string name="te_title_new">新建任务</string>
+    <string name="te_title_edit">编辑任务</string>
+
+    <!-- 校验提示 -->
+    <string name="te_v_battery_threshold">请填写大于 0 的电量阈值</string>
+    <string name="te_v_active_until_before_from">生效截止不能早于起始</string>
+    <string name="te_v_pause_future">临时暂停时间必须在未来</string>
+    <string name="te_v_once_future">一次性触发时间必须在未来</string>
+    <string name="te_v_interval_positive">请输入大于 0 的间隔分钟数</string>
+    <string name="te_v_random_same">随机区间的开始与结束时间不能相同</string>
+    <string name="te_v_need_day">固定时间模式至少选择一天</string>
+    <string name="te_v_need_action">请至少添加一个动作</string>
+    <string name="te_v_launch_target">请为启动 App 动作选择目标</string>
+    <string name="te_default_task_name">新任务</string>
+
+    <!-- 任务名称 -->
+    <string name="te_label_task_name">任务名称</string>
+    <string name="te_hint_task_name">给任务起个名字</string>
+
+    <!-- 触发方式 / 事件 -->
+    <string name="te_label_trigger_mode">触发方式</string>
+    <string name="te_label_event_type">事件类型</string>
+    <string name="te_label_battery_threshold" formatted="false">电量阈值（%）</string>
+    <string name="te_hint_battery_threshold">电量阈值</string>
+    <string name="te_hint_battery_desc">电量低于该值时触发。</string>
+    <string name="te_hint_event_no_schedule">事件触发不需要时间与周期设置。</string>
+
+    <!-- 调度模式 -->
+    <string name="te_label_schedule_mode">调度模式</string>
+    <string name="te_mode_fixed">固定时间</string>
+    <string name="te_mode_interval">间隔循环</string>
+    <string name="te_mode_once">一次性</string>
+    <string name="te_hint_interval_minutes">间隔分钟数</string>
+    <string name="te_chip_15min">15 分钟</string>
+    <string name="te_chip_30min">30 分钟</string>
+    <string name="te_chip_1hour">1 小时</string>
+    <string name="te_once_summary">将在 %1$s %2$s 触发一次；触发后自动停用。一次性与间隔/大小周互斥。</string>
+    <string name="te_seg_fixed_time">固定时刻</string>
+    <string name="te_seg_random_window">时间区间随机</string>
+    <string name="te_button_start_time">开始 %1$s</string>
+    <string name="te_button_end_time">结束 %1$s</string>
+    <string name="te_random_same_warning">开始与结束时间不能相同</string>
+    <string name="te_random_summary">每次在 %1$s–%2$s 内随机执行</string>
+    <string name="te_cross_midnight">（跨午夜）</string>
+
+    <!-- 循环周期 -->
+    <string name="te_label_cycle">循环周期</string>
+    <string name="te_cycle_weekly">每周</string>
+    <string name="te_cycle_bigsmall">大小周</string>
+    <string name="te_cycle_cn_workday">中国工作日</string>
+    <string name="te_hint_bigsmall">大周：周一~周六 · 小周：周一~周五 · 周日固定休息</string>
+    <string name="te_label_ref_week">参考周（本周为%1$s）</string>
+    <string name="te_week_big">大周</string>
+    <string name="te_week_small">小周</string>
+    <string name="te_chip_this_big">本周为大周</string>
+    <string name="te_chip_this_small">本周为小周</string>
+    <string name="te_hint_cn_workday">按国家法定工作日执行：法定节假日跳过，调休上班日照常。</string>
+    <string name="te_hint_holiday_coverage">节假日数据覆盖 %1$s；超出年份按周一~周五兜底。</string>
+    <string name="te_preset_daily">每天</string>
+    <string name="te_preset_workday">工作日</string>
+    <string name="te_preset_weekend">周末</string>
+    <string name="te_day_1">一</string>
+    <string name="te_day_2">二</string>
+    <string name="te_day_3">三</string>
+    <string name="te_day_4">四</string>
+    <string name="te_day_5">五</string>
+    <string name="te_day_6">六</string>
+    <string name="te_day_7">日</string>
+
+    <!-- 生效与暂停 -->
+    <string name="te_label_active_pause">生效与暂停</string>
+    <string name="te_active_from">起始 %1$s</string>
+    <string name="te_active_from_none">生效起始：不限</string>
+    <string name="te_clear">清除</string>
+    <string name="te_active_until">截止 %1$s</string>
+    <string name="te_active_until_none">生效截止：不限</string>
+    <string name="te_paused_until">暂停至 %1$s</string>
+    <string name="te_paused_until_none">临时暂停：未设置</string>
+    <string name="te_clear_pause">清除暂停</string>
+    <string name="te_hint_active_range">仅在生效区间内触发；临时暂停到此日结束前不再触发。</string>
+
+    <!-- 条件 -->
+    <string name="te_label_conditions">仅当（条件）</string>
+    <string name="te_hint_conditions_empty">留空表示总是满足</string>
+    <string name="te_cd_delete_condition">删除条件</string>
+    <string name="te_add_condition">添加条件</string>
+
+    <!-- 任务变量 -->
+    <string name="te_label_variables">任务变量</string>
+    <string name="te_hint_variables_empty">暂无变量，可添加供动作引用的键值对</string>
+    <string name="te_hint_key">键</string>
+    <string name="te_hint_value">值</string>
+    <string name="te_cd_delete_variable">删除变量</string>
+    <string name="te_add_variable">添加变量</string>
+    <string name="te_hint_variable_note">键名非空才会保存；重复键以后出现的值为准。</string>
+
+    <!-- 标签 -->
+    <string name="te_label_tags">标签</string>
+    <string name="te_hint_tags">逗号分隔，如：晨间,打卡</string>
+    <string name="te_hint_tags_note">多个标签用英文逗号分隔，用于列表标签筛选。</string>
+
+    <!-- 动作序列 -->
+    <string name="te_label_actions">动作序列</string>
+    <string name="te_actions_count">%1$d 步 · 长按手柄拖动排序</string>
+    <string name="te_add_action">添加动作</string>
+    <string name="te_advanced_settings">可靠性高级设置</string>
+    <string name="te_label_retry_count">关键动作重试次数</string>
+    <string name="te_retry_0">0 次</string>
+    <string name="te_retry_1">1 次</string>
+    <string name="te_retry_2">2 次</string>
+    <string name="te_retry_3">3 次</string>
+    <string name="te_toggle_continue_on_error">步骤失败后继续</string>
+    <string name="te_toggle_continue_desc">关闭后，失败时跳过剩余步骤</string>
+    <string name="te_label_wake_hold">亮屏保持上限 %1$d 秒</string>
+    <string name="te_trial_running">试运行中…</string>
+    <string name="te_trial_all">试运行整条任务</string>
+
+    <!-- 对话框 -->
+    <string name="te_discard_title">放弃未保存更改？</string>
+    <string name="te_discard_confirm">放弃更改</string>
+    <string name="te_discard_cancel">继续编辑</string>
+    <string name="te_condition_not_met">条件未满足</string>
+    <string name="te_got_it">知道了</string>
+    <string name="te_trial_result_title">试运行结果</string>
+    <string name="te_trial_no_actions">没有启用的动作可执行</string>
+    <string name="te_trial_step_line">步骤 %1$d：%2$s — %3$s</string>
+    <string name="te_close">关闭</string>
+    <string name="te_cancel">取消</string>
+    <string name="te_ok">确定</string>
+
+    <!-- 动作行 -->
+    <string name="te_pick_target_app">请选择目标 App</string>
+    <string name="te_cd_drag_sort">拖动排序</string>
+    <string name="te_cd_enable_action">启用 %1$s</string>
+    <string name="te_cd_delete_action">删除</string>
+
+    <!-- 动作配置框 -->
+    <string name="te_action_settings">%1$s 设置</string>
+    <string name="te_hint_wait_seconds">等待秒数</string>
+    <string name="te_volume_percent">音量：%1$d%%</string>
+    <string name="te_toggle_on">打开</string>
+    <string name="te_toggle_off">关闭</string>
+    <string name="te_hint_notify_message">通知内容</string>
+    <string name="te_hint_notify_vars">可用变量：{time} {date} {weekday} {battery} {charging} {task}</string>
+    <string name="te_pick_app">选择 App</string>
+    <string name="te_target_app">目标：%1$s</string>
+    <string name="te_hint_url">链接 URL</string>
+    <string name="te_hint_request_url">请求 URL</string>
+    <string name="te_hint_headers">请求头（每行 k: v）</string>
+    <string name="te_hint_body">请求体 Body（POST）</string>
+    <string name="te_dnd_on">开启勿扰</string>
+    <string name="te_dnd_off">关闭勿扰</string>
+    <string name="te_media_play_pause">播放/暂停</string>
+    <string name="te_media_next">下一首</string>
+    <string name="te_media_prev">上一首</string>
+    <string name="te_hint_phone">电话号码</string>
+    <string name="te_hint_sms">短信内容（可选）</string>
+    <string name="te_hint_sms_note">短信仅打开预填，不会静默发送。</string>
+    <string name="te_no_config_needed">此动作无需额外配置</string>
+    <string name="te_cfg_pick_app">请先选择一个要启动的 App</string>
+    <string name="te_cfg_need_phone">请填写电话号码</string>
+    <string name="te_cfg_need_url">请填写请求 URL</string>
+    <string name="te_cfg_url_scheme">建议以 http:// 或 https:// 开头</string>
+    <string name="te_trial_step_running">正在试运行…</string>
+    <string name="te_trial_step">试运行此步</string>
+
+    <!-- 选择 App -->
+    <string name="te_hint_search_app">搜索应用</string>
+    <string name="te_no_app_match">没有匹配的应用</string>
+</resources>
