@@ -24,11 +24,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.simon1uo.autopilot.BuildConfig
+import io.github.simon1uo.autopilot.R
 import io.github.simon1uo.autopilot.control.HttpServerService
 import io.github.simon1uo.autopilot.data.BackupManager
 import io.github.simon1uo.autopilot.data.SettingsStore
@@ -93,14 +95,14 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                 pendingImport = withContext(Dispatchers.IO) { TaskRepository(ctx).decodeTasks(read()) }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                vm.message("导入失败：${e.localizedMessage ?: "无法读取任务 JSON"}")
+                vm.message(ctx.getString(R.string.st_msg_import_failed, e.localizedMessage ?: ctx.getString(R.string.st_error_read_task_json)))
             }
         }
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) readImport {
             ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                ?: error("无法读取所选文件")
+                ?: error(ctx.getString(R.string.st_error_read_file))
         }
     }
     val exportFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -112,12 +114,12 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                     withContext(Dispatchers.IO) {
                         ctx.contentResolver.openOutputStream(uri)?.use { out ->
                             out.write(payload.toByteArray(Charsets.UTF_8))
-                        } ?: error("无法写入所选文件")
+                        } ?: error(ctx.getString(R.string.st_error_write_file))
                     }
-                    vm.message("已导出任务到文件")
+                    vm.message(ctx.getString(R.string.st_msg_exported_to_file))
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
-                    vm.message("导出到文件失败：${e.localizedMessage ?: "无法写入"}")
+                    vm.message(ctx.getString(R.string.st_msg_export_to_file_failed, e.localizedMessage ?: ctx.getString(R.string.st_error_write)))
                 }
             }
         }
@@ -131,49 +133,49 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
         Column(Modifier.fillMaxSize().imePadding()) {
             // top bar
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("设置", color = c.textPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.st_title), color = c.textPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
             }
             Hairline()
 
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                 // ============= 可靠性自检 =============
                 val reliability = remember(refresh) { ReliabilityAdvisor.checklist(ctx) }
-                SettingsSection("可靠性自检") {
+                SettingsSection(stringResource(R.string.st_section_reliability)) {
                     ReliabilitySummary(ctx, reliability)
                     reliability.forEach { item -> ReliabilityItemRow(ctx, item) }
-                    InfoRow("强锁屏", if (readiness.isDeviceLocked) "已检测到强锁屏" else "当前未处于强锁屏")
-                    Text("强锁屏会阻挡后台打开外部 App。厂商的自启动 / 后台弹窗 / 省电策略无公开接口，状态只能标注「需手动确认」，请按提示逐项核对。",
+                    InfoRow(stringResource(R.string.st_strong_lock), if (readiness.isDeviceLocked) stringResource(R.string.st_strong_lock_detected) else stringResource(R.string.st_strong_lock_not))
+                    Text(stringResource(R.string.st_reliability_hint),
                         Modifier.padding(16.dp), color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.height(16.dp))
-                SettingsSection("辅助权限") {
+                SettingsSection(stringResource(R.string.st_section_aux_perms)) {
                     PermissionRow(ctx, Permissions.Perm.POST_NOTIF, refreshKey = refresh)
-                    ActionRow(Icons.Outlined.Notifications, "测试本地通知",
-                        if (testingNotification) "正在发送…" else "发送一条测试通知") {
+                    ActionRow(Icons.Outlined.Notifications, stringResource(R.string.st_action_test_notification),
+                        if (testingNotification) stringResource(R.string.st_testing_sending) else stringResource(R.string.st_test_notification_desc)) {
                         if (!testingNotification) {
                             testingNotification = true
                             scope.launch {
                                 try {
-                                    val result = CoreActions.runSingleAction(ctx, Action.notify("AutoPilot 本地通知测试"))
-                                    vm.message("本地通知${result.status.displayName()}" +
-                                        if (result.detail.isNotBlank()) "：${result.detail}" else "")
+                                    val result = CoreActions.runSingleAction(ctx, Action.notify(ctx.getString(R.string.st_notification_test_body)))
+                                    vm.message(ctx.getString(R.string.st_msg_notification_result, result.status.displayName()) +
+                                        if (result.detail.isNotBlank()) ctx.getString(R.string.st_msg_detail_suffix, result.detail) else "")
                                 } finally { testingNotification = false }
                             }
                         }
                     }
-                    ActionRow(Icons.Outlined.Description, "生成诊断包", "生成设备状态及滚动日志，打开系统分享") {
+                    ActionRow(Icons.Outlined.Description, stringResource(R.string.st_action_diagnostics), stringResource(R.string.st_action_diagnostics_desc)) {
                         scope.launch { exportDiagnostics(ctx, vm, share = true) }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
 
                 // ============= 通用 =============
-                SettingsSection("通用") {
-                    ToggleRow("开机自启", "重启后自动恢复所有任务", store.autoStartOnBoot) { store.autoStartOnBoot = it }
-                    ToggleRow("新任务默认启用", "新建任务时默认开启", store.newTaskEnabledByDefault) { store.newTaskEnabledByDefault = it }
+                SettingsSection(stringResource(R.string.st_section_general)) {
+                    ToggleRow(stringResource(R.string.st_toggle_boot_autostart), stringResource(R.string.st_toggle_boot_autostart_desc), store.autoStartOnBoot) { store.autoStartOnBoot = it }
+                    ToggleRow(stringResource(R.string.st_toggle_new_task_enabled), stringResource(R.string.st_toggle_new_task_enabled_desc), store.newTaskEnabledByDefault) { store.newTaskEnabledByDefault = it }
                     ToggleRow(
-                        "事件触发监听",
-                        "存在事件任务时前台监听（耗电略增，可靠性低于时间触发）",
+                        stringResource(R.string.st_toggle_event_monitor),
+                        stringResource(R.string.st_toggle_event_monitor_desc),
                         store.eventMonitorEnabled,
                     ) {
                         store.eventMonitorEnabled = it
@@ -190,15 +192,15 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                     }
                     ActionRow(
                         Icons.Outlined.Widgets,
-                        "快捷设置磁贴",
-                        tileName?.let { "当前触发任务：$it" } ?: "未设置…用磁贴一键触发指定任务",
+                        stringResource(R.string.st_action_quick_tile),
+                        tileName?.let { stringResource(R.string.st_tile_current_task, it) } ?: stringResource(R.string.st_tile_unset_desc),
                     ) { tilePicker = true }
                 }
                 Spacer(Modifier.height(16.dp))
 
                 // ============= HTTP 服务 =============
-                SettingsSection("HTTP 控制服务") {
-                    ToggleRow("随应用启动", "开启后立即启动服务，关闭后停止", httpAutoStart) {
+                SettingsSection(stringResource(R.string.st_section_http)) {
+                    ToggleRow(stringResource(R.string.st_toggle_http_autostart), stringResource(R.string.st_toggle_http_autostart_desc), httpAutoStart) {
                         httpAutoStart = it
                         store.httpAutoStart = it
                         if (it) HttpServerService.start(ctx) else HttpServerService.stop(ctx)
@@ -207,7 +209,7 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                         store.httpPort = port
                         portText = port.toString()
                         if (http.port != null || httpAutoStart) HttpServerService.start(ctx)
-                        else vm.message("端口已保存")
+                        else vm.message(ctx.getString(R.string.st_msg_port_saved))
                     }
                     HttpTokenRow(
                         text = tokenText,
@@ -215,8 +217,8 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                         onApply = { t -> store.httpToken = t; tokenText = t },
                     )
                     val activePort = http.port
-                    InfoRow("服务状态", if (activePort == null) "已停止" else "监听端口 $activePort")
-                    if (activePort != null) InfoRow("本机地址", ip?.let { "http://$it:$activePort" } ?: "无可用 IPv4 地址")
+                    InfoRow(stringResource(R.string.st_http_status), if (activePort == null) stringResource(R.string.st_http_status_stopped) else stringResource(R.string.st_http_status_listening, activePort))
+                    if (activePort != null) InfoRow(stringResource(R.string.st_http_local_address), ip?.let { "http://$it:$activePort" } ?: stringResource(R.string.st_http_no_ipv4))
                     if (httpAutoStart) http.error?.let {
                         Text(it, Modifier.padding(16.dp), color = c.danger, style = MaterialTheme.typography.bodySmall)
                     }
@@ -225,61 +227,61 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                 Spacer(Modifier.height(16.dp))
 
                 // ============= 通知 =============
-                SettingsSection("通知") {
-                    ToggleRow("任务执行时通知", "任务完成时发一条本地通知", store.notifyOnTaskRun) { store.notifyOnTaskRun = it }
-                    ToggleRow("通知声音", "通知附带提示音", store.notifySound) { store.notifySound = it }
+                SettingsSection(stringResource(R.string.st_section_notifications)) {
+                    ToggleRow(stringResource(R.string.st_toggle_notify_task_run), stringResource(R.string.st_toggle_notify_task_run_desc), store.notifyOnTaskRun) { store.notifyOnTaskRun = it }
+                    ToggleRow(stringResource(R.string.st_toggle_notify_sound), stringResource(R.string.st_toggle_notify_sound_desc), store.notifySound) { store.notifySound = it }
                 }
                 Spacer(Modifier.height(16.dp))
 
                 // ============= 数据管理 =============
-                SettingsSection("数据管理") {
-                    ActionRow(Icons.Outlined.SaveAlt, "导出到文件", "保存为 autopilot-tasks-YYYYMMDD.json 文件，便于备份与迁移") {
+                SettingsSection(stringResource(R.string.st_section_data)) {
+                    ActionRow(Icons.Outlined.SaveAlt, stringResource(R.string.st_action_export_file), stringResource(R.string.st_action_export_file_desc)) {
                         exportFilePicker.launch("autopilot-tasks-" + formatTimestamp(System.currentTimeMillis(), "yyyyMMdd") + ".json")
                     }
-                    ActionRow(Icons.Outlined.FileUpload, "导出任务", "将任务 JSON 复制到剪贴板") {
+                    ActionRow(Icons.Outlined.FileUpload, stringResource(R.string.st_action_export_tasks), stringResource(R.string.st_action_export_tasks_desc)) {
                         scope.launch {
                             try {
                                 val tasks = withContext(Dispatchers.IO) { TaskRepository(ctx).load() }
-                                copyText(ctx, "AutoPilot 任务", taskExportJson.encodeToString(tasks))
-                                vm.message("已复制任务 JSON")
+                                copyText(ctx, ctx.getString(R.string.st_clip_tasks_label), taskExportJson.encodeToString(tasks))
+                                vm.message(ctx.getString(R.string.st_msg_tasks_copied))
                             } catch (e: Exception) {
                                 if (e is CancellationException) throw e
-                                vm.message("导出任务失败")
+                                vm.message(ctx.getString(R.string.st_msg_export_failed))
                             }
                         }
                     }
-                    ActionRow(Icons.Outlined.FileDownload, "导入任务", "从文件或剪贴板读取 JSON") {
+                    ActionRow(Icons.Outlined.FileDownload, stringResource(R.string.st_action_import_tasks), stringResource(R.string.st_action_import_tasks_desc)) {
                         if (!importing) importSource = true
                     }
-                    ActionRow(Icons.Outlined.DeleteSweep, "清空所有任务", "取消已安排的闹钟并移除任务", danger = true) {
+                    ActionRow(Icons.Outlined.DeleteSweep, stringResource(R.string.st_action_clear_tasks), stringResource(R.string.st_action_clear_tasks_desc), danger = true) {
                         clearTasks = true
                     }
-                    ToggleRow("自动备份（本机）", "任务变更或每日首次打开时自动备份，仅存本机", store.autoBackup) { store.autoBackup = it }
+                    ToggleRow(stringResource(R.string.st_toggle_auto_backup), stringResource(R.string.st_toggle_auto_backup_desc), store.autoBackup) { store.autoBackup = it }
                     InfoRow(
-                        "上次备份",
+                        stringResource(R.string.st_info_last_backup),
                         remember(backupTick) { BackupManager(ctx).lastBackupTime() }
-                            ?.let { formatTimestamp(it, "MM-dd HH:mm") } ?: "暂无",
+                            ?.let { formatTimestamp(it, "MM-dd HH:mm") } ?: stringResource(R.string.st_none_value),
                     )
-                    ActionRow(Icons.Outlined.FileDownload, "立即备份", "手动生成本机备份") {
+                    ActionRow(Icons.Outlined.FileDownload, stringResource(R.string.st_action_backup_now), stringResource(R.string.st_action_backup_now_desc)) {
                         scope.launch {
                             withContext(Dispatchers.IO) { BackupManager(ctx).backup(TaskRepository(ctx).load()) }
                             backupTick++
-                            vm.message("已备份")
+                            vm.message(ctx.getString(R.string.st_msg_backed_up))
                         }
                     }
-                    ActionRow(Icons.Outlined.FolderOpen, "从备份恢复", "选择本机备份，恢复前做体检") {
+                    ActionRow(Icons.Outlined.FolderOpen, stringResource(R.string.st_action_restore_backup), stringResource(R.string.st_action_restore_backup_desc)) {
                         scope.launch {
                             val list = withContext(Dispatchers.IO) { BackupManager(ctx).listBackups() }
-                            if (list.isEmpty()) vm.message("暂无备份") else backupChoices = list
+                            if (list.isEmpty()) vm.message(ctx.getString(R.string.st_msg_no_backups)) else backupChoices = list
                         }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
 
                 // ============= 版本更新 =============
-                SettingsSection("版本更新") {
-                    ToggleRow("启动时自动检查", "打开 App 时在后台检查新版本", store.autoCheckUpdate) { store.autoCheckUpdate = it }
-                    ActionRow(Icons.Outlined.SystemUpdate, if (checking) "检查中…" else "检查更新", "查询 GitHub 最新版本") {
+                SettingsSection(stringResource(R.string.st_section_updates)) {
+                    ToggleRow(stringResource(R.string.st_toggle_auto_check_update), stringResource(R.string.st_toggle_auto_check_update_desc), store.autoCheckUpdate) { store.autoCheckUpdate = it }
+                    ActionRow(Icons.Outlined.SystemUpdate, if (checking) stringResource(R.string.st_action_checking) else stringResource(R.string.st_action_check_update), stringResource(R.string.st_action_check_update_desc)) {
                         if (!checking) {
                             checking = true
                             scope.launch {
@@ -292,28 +294,28 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                             Column {
                                 if (r.error != null) {
-                                    Text("检查失败：${r.error}", color = c.danger, style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(R.string.st_msg_check_failed, r.error.orEmpty()), color = c.danger, style = MaterialTheme.typography.bodySmall)
                                 } else if (r.hasUpdate) {
-                                    Text("发现新版本 v${r.latestVersion}（当前 v${r.currentVersion}）", color = c.accent, fontWeight = FontWeight.Medium)
+                                    Text(stringResource(R.string.st_msg_update_found, r.latestVersion, r.currentVersion), color = c.accent, fontWeight = FontWeight.Medium)
                                     TextButton(enabled = !updating, onClick = {
                                         if (BuildConfig.SELF_UPDATE && r.apkUrl.isNotBlank()) {
                                             if (!io.github.simon1uo.autopilot.engine.AppUpdater.canInstall(ctx)) {
                                                 io.github.simon1uo.autopilot.engine.AppUpdater.openInstallPermission(ctx)
-                                                android.widget.Toast.makeText(ctx, "请允许「安装未知应用」后重试", android.widget.Toast.LENGTH_LONG).show()
+                                                android.widget.Toast.makeText(ctx, ctx.getString(R.string.st_toast_allow_install), android.widget.Toast.LENGTH_LONG).show()
                                             } else {
                                                 updating = true
                                                 scope.launch {
                                                     runCatching { io.github.simon1uo.autopilot.engine.AppUpdater.downloadAndInstall(ctx, r.apkUrl, r.apkSha256) { updateProgress = it } }
-                                                        .onFailure { android.widget.Toast.makeText(ctx, "更新失败：${it.message}", android.widget.Toast.LENGTH_LONG).show() }
+                                                        .onFailure { android.widget.Toast.makeText(ctx, ctx.getString(R.string.st_toast_update_failed, it.message ?: ""), android.widget.Toast.LENGTH_LONG).show() }
                                                     updating = false
                                                 }
                                             }
                                         } else {
                                             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(if (r.releaseUrl.isNotBlank()) r.releaseUrl else "https://github.com/simon1uo/AutoPilot/releases")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                                         }
-                                    }) { Text(if (updating) "更新中 $updateProgress%" else if (BuildConfig.SELF_UPDATE && r.apkUrl.isNotBlank()) "立即更新" else "前往下载", color = c.accent) }
+                                    }) { Text(if (updating) stringResource(R.string.st_btn_updating_progress, updateProgress) else if (BuildConfig.SELF_UPDATE && r.apkUrl.isNotBlank()) stringResource(R.string.st_btn_update_now) else stringResource(R.string.st_btn_go_download), color = c.accent) }
                                 } else {
-                                    Text("已是最新版本 v${r.currentVersion}", color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(R.string.st_msg_up_to_date, r.currentVersion), color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -322,12 +324,12 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                 Spacer(Modifier.height(16.dp))
 
                 // ============= 关于 =============
-                SettingsSection("关于") {
-                    InfoRow("版本", "v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})")
-                    InfoRow("构建类型", BuildConfig.BUILD_TYPE)
-                    ActionRow(Icons.Outlined.PrivacyTip, "隐私政策", "本 App 不收集任何数据") { onShowPrivacy() }
-                    ActionRow(Icons.Outlined.Description, "开源许可", "第三方库许可声明") { onShowLicenses() }
-                    ActionRow(Icons.Outlined.Code, "开源地址", "github.com/simon1uo/AutoPilot") {
+                SettingsSection(stringResource(R.string.st_section_about)) {
+                    InfoRow(stringResource(R.string.st_info_version), "v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})")
+                    InfoRow(stringResource(R.string.st_info_build_type), BuildConfig.BUILD_TYPE)
+                    ActionRow(Icons.Outlined.PrivacyTip, stringResource(R.string.st_action_privacy), stringResource(R.string.st_action_privacy_desc)) { onShowPrivacy() }
+                    ActionRow(Icons.Outlined.Description, stringResource(R.string.st_action_licenses), stringResource(R.string.st_action_licenses_desc)) { onShowLicenses() }
+                    ActionRow(Icons.Outlined.Code, stringResource(R.string.st_action_open_source), "github.com/simon1uo/AutoPilot") {
                         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/simon1uo/AutoPilot")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
                 }
@@ -337,10 +339,10 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
     }
     if (importSource) AlertDialog(
         onDismissRequest = { importSource = false },
-        title = { Text("选择任务 JSON 来源") },
+        title = { Text(stringResource(R.string.st_dialog_import_source_title)) },
         confirmButton = {
             TextButton(onClick = { importSource = false; filePicker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) {
-                Text("选择文件")
+                Text(stringResource(R.string.st_btn_choose_file))
             }
         },
         dismissButton = {
@@ -348,46 +350,46 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                 importSource = false
                 val clip = ctx.getSystemService(ClipboardManager::class.java)
                 val text = clip.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()
-                if (text.isNullOrBlank()) vm.message("剪贴板没有任务 JSON")
+                if (text.isNullOrBlank()) vm.message(ctx.getString(R.string.st_msg_clipboard_no_json))
                 else readImport { text }
-            }) { Text("从剪贴板读取") }
+            }) { Text(stringResource(R.string.st_btn_read_clipboard)) }
         },
     )
     pendingImport?.let { tasks ->
         AlertDialog(
             onDismissRequest = { if (!importing) pendingImport = null },
-            title = { Text("导入 ${tasks.size} 个任务") },
-            text = { Text("追加会为导入任务生成新 ID。覆盖会移除现有任务并取消原有闹钟。") },
+            title = { Text(stringResource(R.string.st_dialog_import_title, tasks.size)) },
+            text = { Text(stringResource(R.string.st_dialog_import_body)) },
             confirmButton = {
                 TextButton(enabled = !importing, onClick = {
                     importing = true
                     vm.importTasks(tasks, append = true) { importing = false; pendingImport = null }
-                }) { Text("追加合并") }
+                }) { Text(stringResource(R.string.st_btn_append_merge)) }
             },
             dismissButton = {
                 TextButton(enabled = !importing, onClick = {
                     importing = true
                     vm.importTasks(tasks, append = false) { importing = false; pendingImport = null }
-                }) { Text("覆盖全部", color = c.danger) }
+                }) { Text(stringResource(R.string.st_btn_replace_all), color = c.danger) }
             },
         )
     }
     if (clearTasks) AlertDialog(
         onDismissRequest = { clearTasks = false },
-        title = { Text("清空所有任务？") },
-        text = { Text("所有任务及其系统闹钟都会移除，历史记录仍保留。") },
-        confirmButton = { TextButton(onClick = { clearTasks = false; vm.clearTasks() }) { Text("清空任务", color = c.danger) } },
-        dismissButton = { TextButton(onClick = { clearTasks = false }) { Text("取消") } },
+        title = { Text(stringResource(R.string.st_dialog_clear_title)) },
+        text = { Text(stringResource(R.string.st_dialog_clear_body)) },
+        confirmButton = { TextButton(onClick = { clearTasks = false; vm.clearTasks() }) { Text(stringResource(R.string.st_btn_clear_tasks), color = c.danger) } },
+        dismissButton = { TextButton(onClick = { clearTasks = false }) { Text(stringResource(R.string.st_btn_cancel)) } },
     )
     if (tilePicker) {
         val tileTasks = remember(tilePicker) { TaskRepository(ctx).load() }
         AlertDialog(
             onDismissRequest = { tilePicker = false },
-            title = { Text("选择磁贴触发的任务") },
+            title = { Text(stringResource(R.string.st_dialog_tile_title)) },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     if (tileTasks.isEmpty()) {
-                        Text("暂无任务，请先创建任务", color = c.textTertiary, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.st_dialog_tile_empty), color = c.textTertiary, style = MaterialTheme.typography.bodySmall)
                     } else {
                         tileTasks.forEach { t ->
                             Row(
@@ -401,7 +403,7 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                                 Column(Modifier.weight(1f)) {
                                     Text(t.name, color = c.textPrimary)
                                     Text(
-                                        if (t.enabled) "已启用" else "已停用",
+                                        if (t.enabled) stringResource(R.string.st_task_enabled) else stringResource(R.string.st_task_disabled),
                                         color = c.textTertiary, style = MaterialTheme.typography.labelSmall,
                                     )
                                 }
@@ -418,15 +420,15 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                     store.tileTaskId = 0L
                     tileTaskId = 0L
                     tilePicker = false
-                }) { Text("清除", color = c.danger) }
+                }) { Text(stringResource(R.string.st_btn_clear), color = c.danger) }
             },
-            dismissButton = { TextButton(onClick = { tilePicker = false }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { tilePicker = false }) { Text(stringResource(R.string.st_btn_cancel)) } },
         )
     }
     backupChoices?.let { list ->
         AlertDialog(
             onDismissRequest = { backupChoices = null },
-            title = { Text("选择备份（${list.size} 份）") },
+            title = { Text(stringResource(R.string.st_dialog_backup_title, list.size)) },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     list.forEach { entry ->
@@ -447,14 +449,14 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(formatTimestamp(entry.timestamp, "MM-dd HH:mm:ss"), color = c.textPrimary)
-                                Text("${entry.count} 个任务", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+                                Text(stringResource(R.string.st_backup_task_count, entry.count), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
                             }
                             Icon(Icons.Outlined.ChevronRight, null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { backupChoices = null }) { Text("取消") } },
+            confirmButton = { TextButton(onClick = { backupChoices = null }) { Text(stringResource(R.string.st_btn_cancel)) } },
         )
     }
     restoreTasks?.let { tasks ->
@@ -463,17 +465,17 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
         val permIssues = issues.filterNot { it.contains("未安装") }
         AlertDialog(
             onDismissRequest = { restoreTasks = null; restoreIssues = null },
-            title = { Text("恢复前体检") },
+            title = { Text(stringResource(R.string.st_dialog_restore_title)) },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                    Text("任务数：${tasks.size}", color = c.textPrimary, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.st_dialog_restore_task_count, tasks.size), color = c.textPrimary, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(8.dp))
-                    Text("缺失 App（${appIssues.size}）", color = c.textSecondary, style = MaterialTheme.typography.labelMedium)
-                    if (appIssues.isEmpty()) Text("未发现", color = c.textTertiary, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.st_dialog_restore_missing_apps, appIssues.size), color = c.textSecondary, style = MaterialTheme.typography.labelMedium)
+                    if (appIssues.isEmpty()) Text(stringResource(R.string.st_dialog_restore_none), color = c.textTertiary, style = MaterialTheme.typography.bodySmall)
                     else appIssues.forEach { Text("• $it", color = c.textTertiary, style = MaterialTheme.typography.bodySmall) }
                     Spacer(Modifier.height(8.dp))
-                    Text("缺失权限项（${permIssues.size}）", color = c.textSecondary, style = MaterialTheme.typography.labelMedium)
-                    if (permIssues.isEmpty()) Text("未发现", color = c.textTertiary, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.st_dialog_restore_missing_perms, permIssues.size), color = c.textSecondary, style = MaterialTheme.typography.labelMedium)
+                    if (permIssues.isEmpty()) Text(stringResource(R.string.st_dialog_restore_none), color = c.textTertiary, style = MaterialTheme.typography.bodySmall)
                     else permIssues.forEach { Text("• $it", color = c.textTertiary, style = MaterialTheme.typography.bodySmall) }
                 }
             },
@@ -481,12 +483,12 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                 TextButton(onClick = {
                     vm.importTasks(tasks, append = false, onFinished = {})
                     backupTick++
-                    vm.message("已从备份恢复 ${tasks.size} 个任务")
+                    vm.message(ctx.getString(R.string.st_msg_restored, tasks.size))
                     restoreTasks = null
                     restoreIssues = null
-                }) { Text("恢复") }
+                }) { Text(stringResource(R.string.st_btn_restore)) }
             },
-            dismissButton = { TextButton(onClick = { restoreTasks = null; restoreIssues = null }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { restoreTasks = null; restoreIssues = null }) { Text(stringResource(R.string.st_btn_cancel)) } },
         )
     }
 }
@@ -527,15 +529,15 @@ fun PermissionRow(ctx: Context, perm: Permissions.Perm, refreshKey: Int) {
             Text(perm.desc, color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
         }
         if (!relevant) {
-            Pill("不适用", bg = c.cardHigh, fg = c.textTertiary)
+            Pill(stringResource(R.string.st_perm_not_applicable), bg = c.cardHigh, fg = c.textTertiary)
         } else if (granted) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.CheckCircle, null, tint = c.accent, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("已授权", color = c.accent, style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.st_perm_granted), color = c.accent, style = MaterialTheme.typography.labelMedium)
             }
         } else {
-            Pill("去授权", bg = c.accent, fg = c.bg)
+            Pill(stringResource(R.string.st_perm_go_grant), bg = c.accent, fg = c.bg)
         }
     }
     Hairline()
@@ -588,12 +590,12 @@ private fun HttpPortRow(text: String, onChange: (String) -> Unit, willRestart: B
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         OutlinedTextField(
             value = text, onValueChange = { onChange(it.filter(Char::isDigit).take(5)) },
-            modifier = Modifier.fillMaxWidth(), label = { Text("监听端口") },
-            isError = port == null, supportingText = { Text("可用范围 1024–65535") },
+            modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.st_http_port_label)) },
+            isError = port == null, supportingText = { Text(stringResource(R.string.st_http_port_support)) },
             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         TextButton(onClick = { port?.let(onApply) }, enabled = port != null) {
-            Text(if (willRestart) "立即应用端口" else "保存端口")
+            Text(if (willRestart) stringResource(R.string.st_http_port_apply_restart) else stringResource(R.string.st_http_port_save))
         }
     }
     Hairline()
@@ -604,17 +606,17 @@ private fun HttpTokenRow(text: String, onChange: (String) -> Unit, onApply: (Str
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         OutlinedTextField(
             value = text, onValueChange = onChange,
-            modifier = Modifier.fillMaxWidth(), label = { Text("访问令牌（可选）") },
-            supportingText = { Text("留空则不校验；设置后请请求头带 Authorization: Bearer <token>") },
+            modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.st_http_token_label)) },
+            supportingText = { Text(stringResource(R.string.st_http_token_support)) },
             singleLine = true,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { onApply(text) }) { Text("保存令牌") }
+            TextButton(onClick = { onApply(text) }) { Text(stringResource(R.string.st_http_token_save)) }
             TextButton(onClick = {
                 val generated = randomToken()
                 onChange(generated)
                 onApply(generated)
-            }) { Text("生成随机令牌") }
+            }) { Text(stringResource(R.string.st_http_token_generate)) }
         }
     }
     Hairline()
@@ -633,14 +635,14 @@ fun ThemeModeRow(ctx: Context) {
     val c = LocalAutoColors.current
     val current = ThemeState.mode
     val options = listOf(
-        "dark" to "深色",
-        "amoled" to "纯黑",
-        "light" to "浅色",
-        "system" to "跟随系统",
+        "dark" to stringResource(R.string.st_theme_dark),
+        "amoled" to stringResource(R.string.st_theme_amoled),
+        "light" to stringResource(R.string.st_theme_light),
+        "system" to stringResource(R.string.st_theme_system),
     )
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text("主题", color = c.textPrimary, fontWeight = FontWeight.Medium)
-        Text("选择 App 的外观模式，点击即时生效", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+        Text(stringResource(R.string.st_theme_title), color = c.textPrimary, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.st_theme_desc), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
         Spacer(Modifier.height(10.dp))
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.cardHigh).padding(4.dp),
@@ -674,10 +676,10 @@ private fun ReliabilitySummary(ctx: Context, items: List<ReliabilityAdvisor.Chec
     val unknown = items.count { it.status == ReliabilityAdvisor.Status.UNKNOWN }
     val warn = statusColor(StepStatus.RESTRICTED)
     val summary = when {
-        need > 0 && unknown > 0 -> "$need 项待处理 · $unknown 项需手动确认"
-        need > 0 -> "$need 项待处理"
-        unknown > 0 -> "可查项已就绪 · $unknown 项需手动确认"
-        else -> "全部就绪"
+        need > 0 && unknown > 0 -> stringResource(R.string.st_rel_summary_need_unknown, need, unknown)
+        need > 0 -> stringResource(R.string.st_rel_summary_need, need)
+        unknown > 0 -> stringResource(R.string.st_rel_summary_unknown, unknown)
+        else -> stringResource(R.string.st_rel_summary_all_ok)
     }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -689,13 +691,13 @@ private fun ReliabilitySummary(ctx: Context, items: List<ReliabilityAdvisor.Chec
                 color = if (need > 0) warn else if (unknown > 0) c.textSecondary else c.accent,
                 fontWeight = FontWeight.SemiBold,
             )
-            Text("按提示逐项授权，降低「定时不跑」的风险", color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.st_rel_summary_hint), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
         }
         if (need > 0 || unknown > 0) {
             TextButton(onClick = {
                 items.filter { it.status != ReliabilityAdvisor.Status.OK }
                     .forEach { ReliabilityAdvisor.openSettings(ctx, it.key) }
-            }) { Text("全部去授权", color = c.accent) }
+            }) { Text(stringResource(R.string.st_rel_all_grant), color = c.accent) }
         }
     }
     Hairline()
@@ -720,15 +722,14 @@ private fun ReliabilityItemRow(ctx: Context, item: ReliabilityAdvisor.CheckItem)
                 Text(item.title, color = c.textPrimary, fontWeight = FontWeight.Medium)
                 if (item.status == ReliabilityAdvisor.Status.UNKNOWN) {
                     Spacer(Modifier.width(6.dp))
-                    Pill("部分机型需手动确认", bg = c.cardHigh, fg = c.textTertiary)
+                    Pill(stringResource(R.string.st_rel_verify_manual), bg = c.cardHigh, fg = c.textTertiary)
                 }
             }
             Text(item.desc, color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
         }
         if (item.status != ReliabilityAdvisor.Status.OK) {
-            TextButton(onClick = { ReliabilityAdvisor.openSettings(ctx, item.key) }) { Text("去设置", color = c.accent) }
+            TextButton(onClick = { ReliabilityAdvisor.openSettings(ctx, item.key) }) { Text(stringResource(R.string.st_rel_go_settings), color = c.accent) }
         }
     }
     Hairline()
 }
-
