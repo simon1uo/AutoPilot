@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hs_page_title">Logs</string>
+    <string name="hs_tab_records">Records</string>
+    <string name="hs_tab_logs">Diagnostic logs</string>
+    <string name="hs_export_csv">Export CSV</string>
+    <string name="hs_clear_records">Clear records</string>
+    <string name="hs_refresh_logs_cd">Refresh diagnostic logs</string>
+    <string name="hs_search_placeholder">Search execution records</string>
+    <string name="hs_filter_all">All</string>
+    <string name="hs_filter_success">Success</string>
+    <string name="hs_filter_restricted_failed">Restricted &amp; failed</string>
+    <string name="hs_clear_task_filter">Current task · Clear filter</string>
+    <string name="hs_log_filter_all">All</string>
+    <string name="hs_log_filter_warn_error">Warnings &amp; errors</string>
+    <string name="hs_log_filter_error_only">Errors only</string>
+    <string name="hs_export_diagnostics">Export diagnostic report</string>
+
+    <string name="hs_empty_no_records">Results will appear here after tasks run</string>
+    <string name="hs_empty_no_match">No matching records</string>
+    <string name="hs_empty_no_log_match">No matching diagnostic logs</string>
+
+    <string name="hs_error_write_file">Cannot write to the selected file</string>
+    <string name="hs_export_csv_success">Exported execution records as CSV</string>
+    <string name="hs_export_csv_failed">Failed to export CSV: %1$s</string>
+    <string name="hs_write_failed">Cannot write</string>
+
+    <string name="hs_read_log_failed">Failed to read diagnostic logs</string>
+
+    <string name="hs_clear_title">Clear all execution records?</string>
+    <string name="hs_clear_message">This cannot be undone.</string>
+    <string name="hs_clear">Clear</string>
+    <string name="hs_cancel">Cancel</string>
+
+    <string name="hs_export_dialog_message">The report includes current permissions, device state, and diagnostic logs saved by the app.</string>
+    <string name="hs_share">Share</string>
+    <string name="hs_copy">Copy</string>
+
+    <string name="hs_stat_total">Total</string>
+    <string name="hs_stat_success">Success</string>
+    <string name="hs_stat_restricted">Restricted</string>
+    <string name="hs_stat_failed">Failed</string>
+    <string name="hs_stat_success_rate">Success rate</string>
+    <string name="hs_stat_avg_drift">Avg drift</string>
+    <string name="hs_stat_none">None</string>
+
+    <string name="hs_drift">Drift %1$s%2$d ms</string>
+    <string name="hs_collapse_details">Hide details</string>
+    <string name="hs_expand_details">View details</string>
+    <string name="hs_env_snapshot">Environment snapshot</string>
+    <string name="hs_step_timeline">Step timeline</string>
+    <string name="hs_step_meta">%1$s · %2$d ms · Retried %3$d times</string>
+    <string name="hs_no_steps">No step details</string>
+    <string name="hs_copy_this_report">Copy this report</string>
+    <string name="hs_report_clip_label">AutoPilot execution report</string>
+    <string name="hs_report_copied">Execution report copied</string>
+
+    <string name="hs_source_scheduled">Scheduled</string>
+    <string name="hs_source_http">HTTP</string>
+    <string name="hs_source_adb">ADB</string>
+    <string name="hs_source_manual">Manual</string>
+
+    <string name="hs_screen_on">on</string>
+    <string name="hs_screen_off">off</string>
+    <string name="hs_lock_strong">Strong lock</string>
+    <string name="hs_lock_swipe">Swipe lock</string>
+    <string name="hs_unlocked">Unlocked</string>
+    <string name="hs_env_screen">Screen %1$s → %2$s · %3$s</string>
+    <string name="hs_battery_unknown">Unknown</string>
+    <string name="hs_charging">Charging</string>
+    <string name="hs_not_charging">Not charging</string>
+    <string name="hs_on">On</string>
+    <string name="hs_off">Off</string>
+    <string name="hs_env_battery">Battery %1$s · %2$s · Doze %3$s</string>
+    <string name="hs_env_permissions">Exact alarms %1$s · Battery whitelist %2$s · Overlay %3$s</string>
+
+    <string name="hs_report_line1">AutoPilot · %1$s</string>
+    <string name="hs_report_meta">%1$s · %2$s · %3$s · %4$d ms</string>
+    <string name="hs_report_scheduled">Scheduled %1$s</string>
+    <string name="hs_report_drift">Scheduling drift %1$d ms</string>
+    <string name="hs_report_step">%1$d. %2$s · %3$s · %4$d ms · Attempts %5$d</string>
+
+    <string name="hs_granted">Granted</string>
+    <string name="hs_not_granted">Not granted</string>
+
+    <string name="hs_diag_title">AutoPilot %1$s · Diagnostic report</string>
+    <string name="hs_diag_alarms_battery">Exact alarms %1$s · Battery whitelist %2$s</string>
+    <string name="hs_diag_overlay_notify">Overlay %1$s · Notifications %2$s</string>
+    <string name="hs_diag_locks">Strong lock %1$b · Keyguard %2$b · Doze %3$b</string>
+    <string name="hs_diag_clip_label">AutoPilot diagnostic report</string>
+    <string name="hs_share_diag_title">Share diagnostic report</string>
+    <string name="hs_diag_copied_file">Full report copied as a text file</string>
+    <string name="hs_diag_copied">Diagnostic report copied</string>
+    <string name="hs_export_diag_failed">Failed to export diagnostic report: %1$s</string>
+    <string name="hs_retry">Please try again</string>
+</resources>

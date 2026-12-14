@@ -21,11 +21,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.simon1uo.autopilot.BuildConfig
+import io.github.simon1uo.autopilot.R
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.HistoryStats
 import io.github.simon1uo.autopilot.engine.Permissions
@@ -55,6 +57,7 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
     var logRevision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val logger = remember(ctx) { AppLogger(ctx) }
+    val logReadFailed = stringResource(R.string.hs_read_log_failed)
     val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
             scope.launch {
@@ -63,12 +66,12 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
                     withContext(Dispatchers.IO) {
                         ctx.contentResolver.openOutputStream(uri)?.use { out ->
                             out.write(csv.toByteArray(Charsets.UTF_8))
-                        } ?: error("无法写入所选文件")
+                        } ?: error(ctx.getString(R.string.hs_error_write_file))
                     }
-                    vm.message("已导出执行记录 CSV")
+                    vm.message(ctx.getString(R.string.hs_export_csv_success))
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
-                    vm.message("导出 CSV 失败：${e.localizedMessage ?: "无法写入"}")
+                    vm.message(ctx.getString(R.string.hs_export_csv_failed, e.localizedMessage ?: ctx.getString(R.string.hs_write_failed)))
                 }
             }
         }
@@ -78,7 +81,7 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
     val logLines by produceState<List<String>?>(null, pane, logRevision) {
         if (pane == 1) {
             value = withContext(Dispatchers.IO) {
-                runCatching { logger.recentLines(300) }.getOrElse { listOf("读取诊断日志失败") }
+                runCatching { logger.recentLines(300) }.getOrElse { listOf(logReadFailed) }
             }
         }
     }
@@ -96,29 +99,29 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
     Column(Modifier.fillMaxSize().background(colors.bg).imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text("日志", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.hs_page_title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             if (pane == 0 && entries.isNotEmpty()) {
-                TextButton(onClick = { csvLauncher.launch(csvFileName()) }) { Text("导出 CSV") }
-                TextButton(onClick = { clear = true }) { Text("清空记录", color = colors.danger) }
+                TextButton(onClick = { csvLauncher.launch(csvFileName()) }) { Text(stringResource(R.string.hs_export_csv)) }
+                TextButton(onClick = { clear = true }) { Text(stringResource(R.string.hs_clear_records), color = colors.danger) }
             }
             if (pane == 1) {
-                IconButton(onClick = { logRevision++ }) { Icon(Icons.Outlined.Refresh, "刷新诊断日志") }
+                IconButton(onClick = { logRevision++ }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.hs_refresh_logs_cd)) }
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Segments(listOf("执行记录", "诊断日志"), pane) { pane = it }
+            Segments(listOf(stringResource(R.string.hs_tab_records), stringResource(R.string.hs_tab_logs)), pane) { pane = it }
             if (pane == 0) {
                 Spacer(Modifier.height(8.dp))
-                CompactSearchField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "搜索执行记录")
-                Segments(listOf("全部", "成功", "受限与失败"), resultFilter) { resultFilter = it }
+                CompactSearchField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.hs_search_placeholder))
+                Segments(listOf(stringResource(R.string.hs_filter_all), stringResource(R.string.hs_filter_success), stringResource(R.string.hs_filter_restricted_failed)), resultFilter) { resultFilter = it }
                 if (initialFilterTaskId != null) {
                     TextButton(onClick = onClearTaskFilter) {
-                        Text("当前任务 · 清除筛选")
+                        Text(stringResource(R.string.hs_clear_task_filter))
                     }
                 }
             } else {
-                Segments(listOf("全部", "警告与错误", "仅错误"), logFilter) { logFilter = it }
-                TextButton(onClick = { export = true }) { Text("导出诊断报告") }
+                Segments(listOf(stringResource(R.string.hs_log_filter_all), stringResource(R.string.hs_log_filter_warn_error), stringResource(R.string.hs_log_filter_error_only)), logFilter) { logFilter = it }
+                TextButton(onClick = { export = true }) { Text(stringResource(R.string.hs_export_diagnostics)) }
             }
         }
 
@@ -137,7 +140,7 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
                 HistoryStats.summarize(entries),
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp),
             )
-            if (filtered.isEmpty()) LogEmptyState(if (entries.isEmpty()) "执行任务后，结果会显示在这里" else "没有匹配的执行记录")
+            if (filtered.isEmpty()) LogEmptyState(if (entries.isEmpty()) stringResource(R.string.hs_empty_no_records) else stringResource(R.string.hs_empty_no_match))
             else LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(), state = recordsState, contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -145,9 +148,11 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
                 items(filtered.size) { index ->
                     val entry = filtered[index]
                     val key = "${entry.id}:${entry.taskId}:${entry.startedAt}:$index"
+                    val reportClipLabel = stringResource(R.string.hs_report_clip_label)
+                    val reportCopied = stringResource(R.string.hs_report_copied)
                     HistoryCard(entry, expanded == key, { expanded = if (expanded == key) null else key }) {
-                        copyText(ctx, "AutoPilot 执行报告", entry.report())
-                        vm.message("已复制执行报告")
+                        copyText(ctx, reportClipLabel, entry.report(ctx))
+                        vm.message(reportCopied)
                     }
                 }
             }
@@ -162,7 +167,7 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
             }
             when {
                 logLines == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                filtered.isEmpty() -> LogEmptyState("没有匹配的诊断日志")
+                filtered.isEmpty() -> LogEmptyState(stringResource(R.string.hs_empty_no_log_match))
                 else -> SelectionContainer {
                     LazyColumn(
                         Modifier.fillMaxSize(), state = logsState, contentPadding = PaddingValues(16.dp),
@@ -183,20 +188,20 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
 
     if (clear) AlertDialog(
         onDismissRequest = { clear = false },
-        title = { Text("清空全部执行记录？") },
-        text = { Text("清空后无法恢复。") },
-        confirmButton = { TextButton(onClick = { clear = false; vm.clearHistory() }) { Text("清空", color = colors.danger) } },
-        dismissButton = { TextButton(onClick = { clear = false }) { Text("取消") } },
+        title = { Text(stringResource(R.string.hs_clear_title)) },
+        text = { Text(stringResource(R.string.hs_clear_message)) },
+        confirmButton = { TextButton(onClick = { clear = false; vm.clearHistory() }) { Text(stringResource(R.string.hs_clear), color = colors.danger) } },
+        dismissButton = { TextButton(onClick = { clear = false }) { Text(stringResource(R.string.hs_cancel)) } },
     )
     if (export) AlertDialog(
         onDismissRequest = { export = false },
-        title = { Text("导出诊断报告") },
-        text = { Text("报告包含当前权限、设备状态和应用保存的诊断日志。") },
+        title = { Text(stringResource(R.string.hs_export_diagnostics)) },
+        text = { Text(stringResource(R.string.hs_export_dialog_message)) },
         confirmButton = {
-            TextButton(onClick = { export = false; scope.launch { exportDiagnostics(ctx, vm, share = true) } }) { Text("分享") }
+            TextButton(onClick = { export = false; scope.launch { exportDiagnostics(ctx, vm, share = true) } }) { Text(stringResource(R.string.hs_share)) }
         },
         dismissButton = {
-            TextButton(onClick = { export = false; scope.launch { exportDiagnostics(ctx, vm, share = false) } }) { Text("复制") }
+            TextButton(onClick = { export = false; scope.launch { exportDiagnostics(ctx, vm, share = false) } }) { Text(stringResource(R.string.hs_copy)) }
         },
     )
 }
@@ -213,12 +218,12 @@ private fun HistoryStatsSummary(stats: HistoryStats.Stats, modifier: Modifier = 
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            StatValue("总数", stats.total.toString(), c.textPrimary)
-            StatValue("成功", stats.success.toString(), statusColor(StepStatus.SUCCESS))
-            StatValue("受限", stats.restricted.toString(), statusColor(StepStatus.RESTRICTED))
-            StatValue("失败", stats.failed.toString(), c.danger)
-            StatValue("成功率", formatPercent(stats.successRate), c.textPrimary)
-            StatValue("平均漂移", stats.avgDriftMs?.let { "$it ms" } ?: "-", c.textSecondary)
+            StatValue(stringResource(R.string.hs_stat_total), stats.total.toString(), c.textPrimary)
+            StatValue(stringResource(R.string.hs_stat_success), stats.success.toString(), statusColor(StepStatus.SUCCESS))
+            StatValue(stringResource(R.string.hs_stat_restricted), stats.restricted.toString(), statusColor(StepStatus.RESTRICTED))
+            StatValue(stringResource(R.string.hs_stat_failed), stats.failed.toString(), c.danger)
+            StatValue(stringResource(R.string.hs_stat_success_rate), formatPercent(stats.successRate), c.textPrimary)
+            StatValue(stringResource(R.string.hs_stat_avg_drift), stats.avgDriftMs?.let { "$it ms" } ?: stringResource(R.string.hs_stat_none), c.textSecondary)
         }
     }
 }
@@ -248,91 +253,112 @@ private fun LogEmptyState(text: String) {
 @Composable
 private fun HistoryCard(entry: HistoryEntry, expanded: Boolean, toggle: () -> Unit, copy: () -> Unit) {
     val c = LocalAutoColors.current
+    val ctx = LocalContext.current
     val result = entry.resultStatus()
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(entry.taskName, Modifier.weight(1f), color = c.textPrimary, fontWeight = FontWeight.SemiBold)
-            Pill(result.displayName(), fg = statusColor(result))
+            Pill(stepStatusLabel(result), fg = statusColor(result))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Pill(entry.sourceLabel())
+            Pill(entry.sourceLabel(ctx))
             Text(formatTimestamp(entry.startedAt), color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
             Text("${entry.durationMs} ms", color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
-            entry.driftMs?.let { Text("漂移 ${if (it > 0) "+" else ""}$it ms", color = c.textSecondary,
+            entry.driftMs?.let { Text(stringResource(R.string.hs_drift, if (it > 0) "+" else "", it), color = c.textSecondary,
                 style = MaterialTheme.typography.bodySmall) }
         }
         if (entry.message.isNotBlank()) Text(entry.message, color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = toggle) { Text(if (expanded) "收起明细" else "查看明细") }
+        TextButton(onClick = toggle) { Text(stringResource(if (expanded) R.string.hs_collapse_details else R.string.hs_expand_details)) }
         if (expanded) {
             Hairline()
             entry.environment?.let {
-                SectionLabel("环境快照")
-                Text(entry.environmentLines().joinToString("\n"), color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
+                SectionLabel(stringResource(R.string.hs_env_snapshot))
+                Text(entry.environmentLines(ctx).joinToString("\n"), color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
             }
-            SectionLabel("步骤时间线")
+            SectionLabel(stringResource(R.string.hs_step_timeline))
             entry.steps.forEach { step ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text((step.index + 1).toString().padStart(2, '0'),
                         color = c.textSecondary, style = MaterialTheme.typography.labelMedium)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(step.summary, color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
-                        Text("${step.status.displayName()} · ${step.durationMs} ms · 重试 ${(step.attempts - 1).coerceAtLeast(0)} 次",
+                        Text(stringResource(R.string.hs_step_meta, stepStatusLabel(step.status), step.durationMs, (step.attempts - 1).coerceAtLeast(0)),
                             color = statusColor(step.status), style = MaterialTheme.typography.bodySmall)
                         if (step.detail.isNotBlank()) Text(step.detail, color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
             if (entry.steps.isEmpty()) entry.stepLog.forEach { Text(it, color = c.textSecondary) }
-            if (entry.steps.isEmpty() && entry.stepLog.isEmpty()) Text("无步骤明细", color = c.textSecondary)
-            TextButton(onClick = copy) { Text("复制此条报告") }
+            if (entry.steps.isEmpty() && entry.stepLog.isEmpty()) Text(stringResource(R.string.hs_no_steps), color = c.textSecondary)
+            TextButton(onClick = copy) { Text(stringResource(R.string.hs_copy_this_report)) }
         }
     }
 }
 
-private fun HistoryEntry.sourceLabel() = when (triggerSource) {
-    "SCHEDULED" -> "定时"
-    "HTTP_API" -> "HTTP"
-    "ADB_CONTROL" -> "ADB"
-    else -> "手动"
+private fun statusRes(status: StepStatus): Int = when (status) {
+    StepStatus.SUCCESS -> R.string.status_success
+    StepStatus.RESTRICTED -> R.string.status_restricted
+    StepStatus.FAILED -> R.string.status_failed
+    StepStatus.SKIPPED -> R.string.status_skipped
 }
 
-private fun HistoryEntry.environmentLines(): List<String> = environment?.let { env ->
+private fun statusText(ctx: Context, status: StepStatus): String = ctx.getString(statusRes(status))
+
+private fun HistoryEntry.sourceLabel(ctx: Context) = when (triggerSource) {
+    "SCHEDULED" -> ctx.getString(R.string.hs_source_scheduled)
+    "HTTP_API" -> ctx.getString(R.string.hs_source_http)
+    "ADB_CONTROL" -> ctx.getString(R.string.hs_source_adb)
+    else -> ctx.getString(R.string.hs_source_manual)
+}
+
+private fun HistoryEntry.environmentLines(ctx: Context): List<String> = environment?.let { env ->
+    val on = ctx.getString(R.string.hs_screen_on)
+    val off = ctx.getString(R.string.hs_screen_off)
+    val lock = ctx.getString(
+        when {
+            env.deviceLocked -> R.string.hs_lock_strong
+            env.keyguardLocked -> R.string.hs_lock_swipe
+            else -> R.string.hs_unlocked
+        }
+    )
+    val battery = env.batteryPercent?.let { "$it%" } ?: ctx.getString(R.string.hs_battery_unknown)
+    val charging = ctx.getString(if (env.isCharging) R.string.hs_charging else R.string.hs_not_charging)
+    val doze = ctx.getString(if (env.isDozeMode) R.string.hs_on else R.string.hs_off)
     listOf(
-        "屏幕 ${if (env.screenOnBefore) "亮" else "灭"} → ${if (env.screenOnAfter) "亮" else "灭"} · " +
-            if (env.deviceLocked) "强锁屏" else if (env.keyguardLocked) "滑动锁屏" else "未锁屏",
-        "电量 ${env.batteryPercent?.let { "$it%" } ?: "未知"} · ${if (env.isCharging) "充电中" else "未充电"} · Doze ${if (env.isDozeMode) "开启" else "关闭"}",
-        "精确闹钟 ${permissionText(env.canScheduleExact)} · 电池白名单 ${permissionText(env.ignoringBatteryOpt)} · 悬浮窗 ${permissionText(env.canDrawOverlays)}",
+        ctx.getString(R.string.hs_env_screen, if (env.screenOnBefore) on else off, if (env.screenOnAfter) on else off, lock),
+        ctx.getString(R.string.hs_env_battery, battery, charging, doze),
+        ctx.getString(R.string.hs_env_permissions, permissionText(ctx, env.canScheduleExact), permissionText(ctx, env.ignoringBatteryOpt), permissionText(ctx, env.canDrawOverlays)),
     )
 }.orEmpty()
 
-private fun HistoryEntry.report(): String = buildString {
-    appendLine("AutoPilot · $taskName")
-    appendLine("${formatTimestamp(startedAt)} · ${sourceLabel()} · ${resultStatus().displayName()} · $durationMs ms")
-    scheduledAt?.let { appendLine("计划触发 ${formatTimestamp(it)}") }
-    driftMs?.let { appendLine("调度漂移 $it ms") }
+private fun HistoryEntry.report(ctx: Context): String = buildString {
+    appendLine(ctx.getString(R.string.hs_report_line1, taskName))
+    appendLine(ctx.getString(R.string.hs_report_meta, formatTimestamp(startedAt), sourceLabel(ctx), statusText(ctx, resultStatus()), durationMs))
+    scheduledAt?.let { appendLine(ctx.getString(R.string.hs_report_scheduled, formatTimestamp(it))) }
+    driftMs?.let { appendLine(ctx.getString(R.string.hs_report_drift, it)) }
     if (message.isNotBlank()) appendLine(message)
-    environmentLines().forEach { appendLine(it) }
+    environmentLines(ctx).forEach { appendLine(it) }
     if (steps.isEmpty()) stepLog.forEach { appendLine(it) }
     else steps.forEach {
-        appendLine("${it.index + 1}. ${it.summary} · ${it.status.displayName()} · ${it.durationMs} ms · 尝试 ${it.attempts} 次")
+        appendLine(ctx.getString(R.string.hs_report_step, it.index + 1, it.summary, statusText(ctx, it.status), it.durationMs, it.attempts))
         if (it.detail.isNotBlank()) appendLine(it.detail)
     }
 }
 
-private fun permissionText(granted: Boolean) = if (granted) "已授权" else "未授权"
+private fun permissionText(ctx: Context, granted: Boolean) = ctx.getString(if (granted) R.string.hs_granted else R.string.hs_not_granted)
 
 internal suspend fun exportDiagnostics(ctx: Context, vm: TaskViewModel, share: Boolean) {
     val state = Permissions.readUnattendedReadiness(ctx)
     try {
         val report = withContext(Dispatchers.IO) {
             buildString {
-                appendLine("AutoPilot ${BuildConfig.VERSION_NAME} · 诊断报告")
+                appendLine(ctx.getString(R.string.hs_diag_title, BuildConfig.VERSION_NAME))
                 appendLine("${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")
                 appendLine(formatTimestamp(System.currentTimeMillis()))
-                appendLine("精确闹钟 ${permissionText(state.canScheduleExact)} · 电池白名单 ${permissionText(state.ignoringBatteryOpt)}")
-                appendLine("悬浮窗 ${permissionText(state.canDrawOverlays)} · 通知 ${permissionText(state.canPostNotifications)}")
-                appendLine("强锁屏 ${state.isDeviceLocked} · 锁屏 ${state.isKeyguardLocked} · Doze ${state.isDozeMode}")
+                appendLine(ctx.getString(R.string.hs_diag_alarms_battery, permissionText(ctx, state.canScheduleExact), permissionText(ctx, state.ignoringBatteryOpt)))
+                appendLine(ctx.getString(R.string.hs_diag_overlay_notify, permissionText(ctx, state.canDrawOverlays), permissionText(ctx, state.canPostNotifications)))
+                appendLine(ctx.getString(R.string.hs_diag_locks, state.isDeviceLocked, state.isKeyguardLocked, state.isDozeMode))
                 appendLine()
                 append(AppLogger(ctx).exportDiagnosticReport())
             }
@@ -344,21 +370,21 @@ internal suspend fun exportDiagnostics(ctx: Context, vm: TaskViewModel, share: B
                 java.io.File(directory, name).apply { writeText(report) }
             }
             val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
-            val clip = android.content.ClipData.newUri(ctx.contentResolver, "AutoPilot 诊断报告", uri)
+            val clip = android.content.ClipData.newUri(ctx.contentResolver, ctx.getString(R.string.hs_diag_clip_label), uri)
             if (share) {
                 val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
                     .apply { clipData = clip; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                ctx.startActivity(Intent.createChooser(intent, "分享诊断报告"))
+                ctx.startActivity(Intent.createChooser(intent, ctx.getString(R.string.hs_share_diag_title)))
             } else {
                 ctx.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
-                vm.message("完整报告已作为文本文件复制")
+                vm.message(ctx.getString(R.string.hs_diag_copied_file))
             }
         } else {
-            copyText(ctx, "AutoPilot 诊断报告", report)
-            vm.message("已复制诊断报告")
+            copyText(ctx, ctx.getString(R.string.hs_diag_clip_label), report)
+            vm.message(ctx.getString(R.string.hs_diag_copied))
         }
     } catch (e: Exception) {
         if (e is kotlinx.coroutines.CancellationException) throw e
-        vm.message("导出诊断报告失败：${e.localizedMessage ?: "请重试"}")
+        vm.message(ctx.getString(R.string.hs_export_diag_failed, e.localizedMessage ?: ctx.getString(R.string.hs_retry)))
     }
 }

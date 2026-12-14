@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hs_page_title">日志</string>
+    <string name="hs_tab_records">执行记录</string>
+    <string name="hs_tab_logs">诊断日志</string>
+    <string name="hs_export_csv">导出 CSV</string>
+    <string name="hs_clear_records">清空记录</string>
+    <string name="hs_refresh_logs_cd">刷新诊断日志</string>
+    <string name="hs_search_placeholder">搜索执行记录</string>
+    <string name="hs_filter_all">全部</string>
+    <string name="hs_filter_success">成功</string>
+    <string name="hs_filter_restricted_failed">受限与失败</string>
+    <string name="hs_clear_task_filter">当前任务 · 清除筛选</string>
+    <string name="hs_log_filter_all">全部</string>
+    <string name="hs_log_filter_warn_error">警告与错误</string>
+    <string name="hs_log_filter_error_only">仅错误</string>
+    <string name="hs_export_diagnostics">导出诊断报告</string>
+
+    <string name="hs_empty_no_records">执行任务后，结果会显示在这里</string>
+    <string name="hs_empty_no_match">没有匹配的执行记录</string>
+    <string name="hs_empty_no_log_match">没有匹配的诊断日志</string>
+
+    <string name="hs_error_write_file">无法写入所选文件</string>
+    <string name="hs_export_csv_success">已导出执行记录 CSV</string>
+    <string name="hs_export_csv_failed">导出 CSV 失败：%1$s</string>
+    <string name="hs_write_failed">无法写入</string>
+
+    <string name="hs_read_log_failed">读取诊断日志失败</string>
+
+    <string name="hs_clear_title">清空全部执行记录？</string>
+    <string name="hs_clear_message">清空后无法恢复。</string>
+    <string name="hs_clear">清空</string>
+    <string name="hs_cancel">取消</string>
+
+    <string name="hs_export_dialog_message">报告包含当前权限、设备状态和应用保存的诊断日志。</string>
+    <string name="hs_share">分享</string>
+    <string name="hs_copy">复制</string>
+
+    <string name="hs_stat_total">总数</string>
+    <string name="hs_stat_success">成功</string>
+    <string name="hs_stat_restricted">受限</string>
+    <string name="hs_stat_failed">失败</string>
+    <string name="hs_stat_success_rate">成功率</string>
+    <string name="hs_stat_avg_drift">平均漂移</string>
+    <string name="hs_stat_none">无</string>
+
+    <string name="hs_drift">漂移 %1$s%2$d ms</string>
+    <string name="hs_collapse_details">收起明细</string>
+    <string name="hs_expand_details">查看明细</string>
+    <string name="hs_env_snapshot">环境快照</string>
+    <string name="hs_step_timeline">步骤时间线</string>
+    <string name="hs_step_meta">%1$s · %2$d ms · 重试 %3$d 次</string>
+    <string name="hs_no_steps">无步骤明细</string>
+    <string name="hs_copy_this_report">复制此条报告</string>
+    <string name="hs_report_clip_label">AutoPilot 执行报告</string>
+    <string name="hs_report_copied">已复制执行报告</string>
+
+    <string name="hs_source_scheduled">定时</string>
+    <string name="hs_source_http">HTTP</string>
+    <string name="hs_source_adb">ADB</string>
+    <string name="hs_source_manual">手动</string>
+
+    <string name="hs_screen_on">亮</string>
+    <string name="hs_screen_off">灭</string>
+    <string name="hs_lock_strong">强锁屏</string>
+    <string name="hs_lock_swipe">滑动锁屏</string>
+    <string name="hs_unlocked">未锁屏</string>
+    <string name="hs_env_screen">屏幕 %1$s → %2$s · %3$s</string>
+    <string name="hs_battery_unknown">未知</string>
+    <string name="hs_charging">充电中</string>
+    <string name="hs_not_charging">未充电</string>
+    <string name="hs_on">开启</string>
+    <string name="hs_off">关闭</string>
+    <string name="hs_env_battery">电量 %1$s · %2$s · Doze %3$s</string>
+    <string name="hs_env_permissions">精确闹钟 %1$s · 电池白名单 %2$s · 悬浮窗 %3$s</string>
+
+    <string name="hs_report_line1">AutoPilot · %1$s</string>
+    <string name="hs_report_meta">%1$s · %2$s · %3$s · %4$d ms</string>
+    <string name="hs_report_scheduled">计划触发 %1$s</string>
+    <string name="hs_report_drift">调度漂移 %1$d ms</string>
+    <string name="hs_report_step">%1$d. %2$s · %3$s · %4$d ms · 尝试 %5$d 次</string>
+
+    <string name="hs_granted">已授权</string>
+    <string name="hs_not_granted">未授权</string>
+
+    <string name="hs_diag_title">AutoPilot %1$s · 诊断报告</string>
+    <string name="hs_diag_alarms_battery">精确闹钟 %1$s · 电池白名单 %2$s</string>
+    <string name="hs_diag_overlay_notify">悬浮窗 %1$s · 通知 %2$s</string>
+    <string name="hs_diag_locks">强锁屏 %1$b · 锁屏 %2$b · Doze %3$b</string>
+    <string name="hs_diag_clip_label">AutoPilot 诊断报告</string>
+    <string name="hs_share_diag_title">分享诊断报告</string>
+    <string name="hs_diag_copied_file">完整报告已作为文本文件复制</string>
+    <string name="hs_diag_copied">已复制诊断报告</string>
+    <string name="hs_export_diag_failed">导出诊断报告失败：%1$s</string>
+    <string name="hs_retry">请重试</string>
+</resources>
