@@ -118,3 +118,14 @@
 ### backlog（v1.0.x）
 - 完整英文界面字符串抽取；
 - 桌面小组件 AppWidget。
+## v1.0.1 完整英文界面（2026-12）
+| # | 项目 | 决定 |
+|---|------|------|
+| 60 | 机制 | Android 字符串资源 values(zh 默认)+values-en(en)，按系统语言切换；Compose 用 stringResource，非组合用 ctx.getString |
+| 61 | 覆盖 | 导航/任务列表/编辑/设置/历史/文档/弹窗/枚举标签/调度与动作摘要/ViewModel 消息/主界面/执行结果与通知 |
+| 62 | 条件原因 | ConditionEvaluator 注入 labelOf/unmetFormat，纯函数默认为中文（保测试），运行时按资源本地化 |
+| 63 | 版本 | v1.0.1（versionCode 17） |
+
+### backlog
+- NotificationChannel 名称与 AppLogger 诊断日志仍为中文（系统设置/开发者日志，非主界面）。
+- 应用内单独切换语言（不随系统）需 LocaleManager/AppCompat 方案，未包含。

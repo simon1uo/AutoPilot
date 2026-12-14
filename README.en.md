@@ -75,6 +75,7 @@ All data stays on your device — no upload, no tracking, no ads (see the [Priva
 - Stability: crash fallback writes a local diagnostic log (no upload); unit tests and Lint enforced as CI gates
 - On-device auto backup: backs up on task change or first open of the day (keeps latest 10), pre-restore check for missing apps / permissions
 - Multi-theme: dark / pure-black AMOLED / light / follow system (Material 3)
+- English UI: all interface text is resource-based and follows the system language (Chinese / English)
 - Update check: compares against the latest GitHub release, auto-check on launch + manual check (the `direct` flavor supports in-app self-update)
 
 **Control channels**
