@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.PowerManager
 import android.bluetooth.BluetoothManager
+import io.github.simon1uo.autopilot.R
 import io.github.simon1uo.autopilot.model.Condition
 import io.github.simon1uo.autopilot.model.ConditionType
 import io.github.simon1uo.autopilot.model.label
@@ -26,7 +27,12 @@ data class ConditionResult(val passed: Boolean, val failedReason: String? = null
  * 纯函数求值：只评估 enabled 的条件，遇到第一个不满足即返回失败。
  * 全部满足或没有（启用的）条件时通过。
  */
-fun evaluate(inputs: ConditionInputs, conditions: List<Condition>): ConditionResult {
+fun evaluate(
+    inputs: ConditionInputs,
+    conditions: List<Condition>,
+    labelOf: (ConditionType) -> String = { it.label() },
+    unmetFormat: String = "条件未满足：%1\$s",
+): ConditionResult {
     for (c in conditions) {
         if (!c.enabled) continue
         val ok: Boolean
@@ -34,40 +40,40 @@ fun evaluate(inputs: ConditionInputs, conditions: List<Condition>): ConditionRes
         when (c.type) {
             ConditionType.CHARGING -> {
                 ok = inputs.charging == true
-                reason = if (inputs.charging == null) "无法读取充电状态" else c.type.label()
+                reason = if (inputs.charging == null) "无法读取充电状态" else labelOf(c.type)
             }
             ConditionType.BATTERY_ABOVE -> {
                 val b = inputs.batteryPercent
                 ok = b != null && b >= c.value
-                reason = if (b == null) "无法读取电量" else "${c.type.label()} ${c.value}"
+                reason = if (b == null) "无法读取电量" else "${labelOf(c.type)} ${c.value}"
             }
             ConditionType.BATTERY_BELOW -> {
                 val b = inputs.batteryPercent
                 ok = b != null && b <= c.value
-                reason = if (b == null) "无法读取电量" else "${c.type.label()} ${c.value}"
+                reason = if (b == null) "无法读取电量" else "${labelOf(c.type)} ${c.value}"
             }
             ConditionType.WIFI_CONNECTED -> {
                 ok = inputs.wifiConnected == true
-                reason = c.type.label()
+                reason = labelOf(c.type)
             }
             ConditionType.WIFI_DISCONNECTED -> {
                 ok = inputs.wifiConnected == false
-                reason = c.type.label()
+                reason = labelOf(c.type)
             }
             ConditionType.BLUETOOTH_CONNECTED -> {
                 ok = inputs.bluetoothConnected == true
-                reason = c.type.label()
+                reason = labelOf(c.type)
             }
             ConditionType.SCREEN_ON -> {
                 ok = inputs.screenOn == true
-                reason = c.type.label()
+                reason = labelOf(c.type)
             }
             ConditionType.SCREEN_OFF -> {
                 ok = inputs.screenOn == false
-                reason = c.type.label()
+                reason = labelOf(c.type)
             }
         }
-        if (!ok) return ConditionResult(passed = false, failedReason = "条件未满足：$reason")
+        if (!ok) return ConditionResult(passed = false, failedReason = String.format(unmetFormat, reason))
     }
     return ConditionResult(passed = true)
 }
@@ -109,5 +115,20 @@ fun readInputs(ctx: Context): ConditionInputs {
 }
 
 /** 读取真实设备状态并求值。 */
-suspend fun evaluate(ctx: Context, conditions: List<Condition>): ConditionResult =
-    evaluate(readInputs(ctx), conditions)
+suspend fun evaluate(ctx: Context, conditions: List<Condition>): ConditionResult {
+    val labelOf: (ConditionType) -> String = { t ->
+        ctx.getString(
+            when (t) {
+                ConditionType.CHARGING -> R.string.condition_charging
+                ConditionType.BATTERY_ABOVE -> R.string.condition_battery_above
+                ConditionType.BATTERY_BELOW -> R.string.condition_battery_below
+                ConditionType.WIFI_CONNECTED -> R.string.condition_wifi_connected
+                ConditionType.WIFI_DISCONNECTED -> R.string.condition_wifi_disconnected
+                ConditionType.BLUETOOTH_CONNECTED -> R.string.condition_bluetooth_connected
+                ConditionType.SCREEN_ON -> R.string.condition_screen_on
+                ConditionType.SCREEN_OFF -> R.string.condition_screen_off
+            }
+        )
+    }
+    return evaluate(readInputs(ctx), conditions, labelOf, ctx.getString(R.string.core_condition_unmet))
+}

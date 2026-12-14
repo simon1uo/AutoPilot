@@ -20,6 +20,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.KeyEvent
 import io.github.simon1uo.autopilot.MainActivity
+import io.github.simon1uo.autopilot.R
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.HistoryRepository
 import io.github.simon1uo.autopilot.data.SettingsStore
@@ -90,8 +91,8 @@ object CoreActions {
             val stepStart = SystemClock.elapsedRealtime()
             var attempts = 0
             val result = when {
-                aborted -> ActionResult(StepStatus.SKIPPED, "前一步执行失败，任务已中止")
-                !action.enabled -> ActionResult(StepStatus.SKIPPED, "此步骤已停用")
+                aborted -> ActionResult(StepStatus.SKIPPED, ctx.getString(R.string.core_aborted_previous_step))
+                !action.enabled -> ActionResult(StepStatus.SKIPPED, ctx.getString(R.string.core_step_disabled))
                 else -> {
                     val maxAttempts = if (action.type == ActionType.LAUNCH_APP)
                         1 + task.retryCount.coerceIn(0, 3) else 1
@@ -122,8 +123,9 @@ object CoreActions {
         val failures = steps.count { it.status == StepStatus.FAILED }
         val warnings = steps.count { it.status == StepStatus.RESTRICTED }
         val success = failures == 0 && warnings == 0
-        val message = if (success) "执行成功（${steps.count { it.status == StepStatus.SUCCESS }} 步）"
-            else "$failures 步失败，$warnings 步受系统限制"
+        val message = if (success)
+            ctx.getString(R.string.core_success, steps.count { it.status == StepStatus.SUCCESS })
+        else ctx.getString(R.string.core_summary_fail, failures, warnings)
         val entry = HistoryEntry(
             taskId = task.id, taskName = task.name, timestamp = startedAt,
             success = success, message = message,
@@ -156,7 +158,7 @@ object CoreActions {
         }
         val settings = SettingsStore(ctx)
         if (settings.notifyOnTaskRun) {
-            runCatching { notify(ctx, Template.render("任务「${task.name}」$message", Template.varsFrom(ctx, task).copy(variables = runtimeVars)), runNotification = true, sound = settings.notifySound, taskId = task.id) }
+            runCatching { notify(ctx, Template.render(ctx.getString(R.string.core_task_done, task.name, message), Template.varsFrom(ctx, task).copy(variables = runtimeVars)), runNotification = true, sound = settings.notifySound, taskId = task.id) }
                 .onFailure { logger.warn(TAG, "Task completion notification failed: ${it.message}") }
         }
         entry
@@ -166,7 +168,7 @@ object CoreActions {
         executionLock.withLock {
             val startedAt = SystemClock.elapsedRealtime()
             val result = if (action.enabled) executeSafely(ctx, action, wakeHoldSeconds)
-                else ActionResult(StepStatus.SKIPPED, "此步骤已停用")
+                else ActionResult(StepStatus.SKIPPED, ctx.getString(R.string.core_step_disabled))
             StepLogEntry(0, action.type, action.type.label, action.summary(), result.status,
                 SystemClock.elapsedRealtime() - startedAt, if (action.enabled) 1 else 0, result.detail)
         }
@@ -177,7 +179,7 @@ object CoreActions {
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
-            ActionResult(StepStatus.RESTRICTED, "权限或系统限制：${e.message}")
+            ActionResult(StepStatus.RESTRICTED, ctx.getString(R.string.core_restricted_permission, e.message ?: e.javaClass.simpleName))
         } catch (e: Exception) {
             ActionResult(StepStatus.FAILED, e.message ?: e.javaClass.simpleName)
         }
@@ -199,7 +201,7 @@ object CoreActions {
                 if (!notifications.areNotificationsEnabled() ||
                     notifications.getNotificationChannel("autopilot_task")?.importance == NotificationManager.IMPORTANCE_NONE
                 )
-                    return ActionResult(StepStatus.RESTRICTED, "系统已关闭应用通知")
+                    return ActionResult(StepStatus.RESTRICTED, ctx.getString(R.string.core_notifications_disabled))
                 notify(ctx, Template.render(action.message, Template.varsFrom(ctx, task ?: Task(name = "")).copy(variables = vars)), taskId = task?.id)
             }
             ActionType.BEEP_VIBRATE -> {
@@ -234,17 +236,17 @@ object CoreActions {
                 }
             }
             if (keyguard.isDeviceLocked) return WakeTrampolineActivity.lockedResult
-            if (power.isInteractive && !keyguard.isKeyguardLocked) return ActionResult(detail = "屏幕已点亮")
+            if (power.isInteractive && !keyguard.isKeyguardLocked) return ActionResult(detail = ctx.getString(R.string.core_screen_already_on))
             val outcome = WakeTrampolineActivity.run(ctx, holdSeconds)
             return if (power.isInteractive && !keyguard.isKeyguardLocked)
-                ActionResult(detail = "屏幕已点亮") else outcome
+                ActionResult(detail = ctx.getString(R.string.core_screen_already_on)) else outcome
         } finally {
             if (lock?.isHeld == true) lock.release()
         }
     }
 
     private suspend fun launchApp(ctx: Context, action: Action, holdSeconds: Int): ActionResult {
-        if (action.packageName.isBlank()) return ActionResult(StepStatus.FAILED, "未配置目标 App")
+        if (action.packageName.isBlank()) return ActionResult(StepStatus.FAILED, ctx.getString(R.string.core_launch_no_package))
         val keyguard = ctx.getSystemService(android.app.KeyguardManager::class.java)
         if (keyguard.isDeviceLocked) return WakeTrampolineActivity.lockedResult
         val explicit = action.activityName.takeIf { it.isNotBlank() }?.let {
@@ -253,40 +255,40 @@ object CoreActions {
         }
         val target = explicit?.takeIf { it.resolveActivity(ctx.packageManager) != null }
             ?: ctx.packageManager.getLaunchIntentForPackage(action.packageName)
-            ?: return ActionResult(StepStatus.FAILED, "找不到 ${action.packageName} 的启动组件")
+            ?: return ActionResult(StepStatus.FAILED, ctx.getString(R.string.core_launch_component_not_found, action.packageName))
         return WakeTrampolineActivity.run(ctx, holdSeconds, target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     @Suppress("DEPRECATION")
     private fun toggleWifi(ctx: Context, on: Boolean): ActionResult {
         val wifi = ctx.applicationContext.getSystemService(WifiManager::class.java)
-        if (wifi.isWifiEnabled == on) return ActionResult(detail = "WiFi 已处于目标状态")
+        if (wifi.isWifiEnabled == on) return ActionResult(detail = ctx.getString(R.string.core_wifi_already_target))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-            return ActionResult(StepStatus.RESTRICTED, "Android 10+ 限制应用切换 WiFi")
-        return if (wifi.setWifiEnabled(on)) ActionResult(detail = "系统已接受 WiFi 切换请求")
-            else ActionResult(StepStatus.RESTRICTED, "系统拒绝 WiFi 切换请求")
+            return ActionResult(StepStatus.RESTRICTED, ctx.getString(R.string.core_wifi_restricted_android10))
+        return if (wifi.setWifiEnabled(on)) ActionResult(detail = ctx.getString(R.string.core_wifi_request_accepted))
+            else ActionResult(StepStatus.RESTRICTED, ctx.getString(R.string.core_wifi_request_denied))
     }
 
     @Suppress("DEPRECATION")
     private fun toggleBluetooth(ctx: Context, on: Boolean): ActionResult {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
-            return ActionResult(StepStatus.RESTRICTED, "缺少蓝牙连接权限（BLUETOOTH_CONNECT）")
+            return ActionResult(StepStatus.RESTRICTED, ctx.getString(R.string.core_bluetooth_permission_missing))
         val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter
-            ?: return ActionResult(StepStatus.FAILED, "此设备没有蓝牙适配器")
-        if (adapter.isEnabled == on) return ActionResult(detail = "蓝牙已处于目标状态")
+            ?: return ActionResult(StepStatus.FAILED, ctx.getString(R.string.core_bluetooth_no_adapter))
+        if (adapter.isEnabled == on) return ActionResult(detail = ctx.getString(R.string.core_bluetooth_already_target))
         val accepted = if (on) adapter.enable() else adapter.disable()
-        return if (accepted) ActionResult(detail = "系统已接受蓝牙切换请求")
-            else ActionResult(StepStatus.RESTRICTED, "系统拒绝蓝牙切换请求，Android 13+ 限制应用切换蓝牙")
+        return if (accepted) ActionResult(detail = ctx.getString(R.string.core_bluetooth_request_accepted))
+            else ActionResult(StepStatus.RESTRICTED, ctx.getString(R.string.core_bluetooth_request_denied))
     }
 
     private suspend fun openUrl(ctx: Context, action: Action): ActionResult {
         val url = action.url.trim()
-        if (url.isBlank()) return ActionResult(StepStatus.FAILED, "未配置 URL")
+        if (url.isBlank()) return ActionResult(StepStatus.FAILED, ctx.getString(R.string.core_url_missing))
         return try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val outcome = WakeTrampolineActivity.run(ctx, 10, intent)
-            if (outcome.status == StepStatus.SUCCESS) ActionResult(detail = "已打开链接") else outcome
+            if (outcome.status == StepStatus.SUCCESS) ActionResult(detail = ctx.getString(R.string.core_url_opened)) else outcome
         } catch (e: Exception) {
             ActionResult(StepStatus.FAILED, e.message ?: e.javaClass.simpleName)
         }
@@ -294,10 +296,10 @@ object CoreActions {
 
     private suspend fun httpRequest(ctx: Context, action: Action, vars: MutableMap<String,String>): ActionResult {
         val url = action.url.trim()
-        if (url.isBlank()) return ActionResult(StepStatus.FAILED, "未配置 URL")
+        if (url.isBlank()) return ActionResult(StepStatus.FAILED, ctx.getString(R.string.core_url_missing))
         val scheme = runCatching { Uri.parse(url).scheme?.lowercase() }.getOrNull()
         if (scheme != "http" && scheme != "https")
-            return ActionResult(StepStatus.RESTRICTED, "仅支持 http/https")
+            return ActionResult(StepStatus.RESTRICTED, ctx.getString(R.string.core_url_scheme_unsupported))
         return withContext(Dispatchers.IO) {
             try {
                 val method = action.httpMethod.ifBlank { "GET" }.uppercase()
@@ -336,12 +338,12 @@ object CoreActions {
     private fun setDnd(ctx: Context, action: Action): ActionResult {
         val notifications = ctx.getSystemService(NotificationManager::class.java)
         if (!notifications.isNotificationPolicyAccessGranted)
-            return ActionResult(StepStatus.RESTRICTED, "未授权『勿扰访问』，请在系统设置授予")
+            return ActionResult(StepStatus.RESTRICTED, ctx.getString(R.string.core_dnd_access_denied))
         notifications.setInterruptionFilter(
             if (action.turnOn) NotificationManager.INTERRUPTION_FILTER_PRIORITY
             else NotificationManager.INTERRUPTION_FILTER_ALL
         )
-        return ActionResult(detail = if (action.turnOn) "已开启勿扰（仅优先）" else "已关闭勿扰")
+        return ActionResult(detail = if (action.turnOn) ctx.getString(R.string.core_dnd_enabled) else ctx.getString(R.string.core_dnd_disabled))
     }
 
     private fun mediaControl(ctx: Context, action: Action): ActionResult {
@@ -354,12 +356,12 @@ object CoreActions {
         val audio = ctx.getSystemService(AudioManager::class.java)
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
-        return ActionResult(detail = "已发送媒体按键（best-effort）")
+        return ActionResult(detail = ctx.getString(R.string.core_media_key_sent))
     }
 
     private fun dialSms(ctx: Context, action: Action): ActionResult {
         val number = action.phoneNumber.trim()
-        if (number.isBlank()) return ActionResult(StepStatus.FAILED, "未配置号码")
+        if (number.isBlank()) return ActionResult(StepStatus.FAILED, ctx.getString(R.string.core_phone_missing))
         val sms = action.smsText
         return try {
             val intent = if (sms.isNotBlank())
@@ -367,7 +369,7 @@ object CoreActions {
             else Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ctx.startActivity(intent)
-            ActionResult(detail = if (sms.isNotBlank()) "已打开短信预填" else "已打开拨号")
+            ActionResult(detail = if (sms.isNotBlank()) ctx.getString(R.string.core_sms_opened) else ctx.getString(R.string.core_dial_opened))
         } catch (e: Exception) {
             ActionResult(StepStatus.FAILED, e.message ?: e.javaClass.simpleName)
         }

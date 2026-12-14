@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ConditionEvaluator condition-not-met failure reason -->
+    <string name="core_condition_unmet">Condition not met: %1$s</string>
+
+    <!-- TaskRunnerService foreground notification -->
+    <string name="core_runner_waiting">Waiting to run task</string>
+    <string name="core_runner_preparing">Preparing to run</string>
+    <string name="core_runner_progress">%1$d/%2$d  %3$s</string>
+
+    <!-- CoreActions step results -->
+    <string name="core_aborted_previous_step">Previous step failed; task aborted</string>
+    <string name="core_step_disabled">This step is disabled</string>
+    <string name="core_restricted_permission">Permission or system restriction: %1$s</string>
+    <string name="core_notifications_disabled">App notifications are turned off by the system</string>
+    <string name="core_screen_already_on">Screen already on</string>
+    <string name="core_launch_no_package">No target app configured</string>
+    <string name="core_launch_component_not_found">Launch component for %1$s not found</string>
+    <string name="core_wifi_already_target">Wi-Fi is already in the target state</string>
+    <string name="core_wifi_restricted_android10">Android 10+ restricts apps from toggling Wi-Fi</string>
+    <string name="core_wifi_request_accepted">System accepted the Wi-Fi toggle request</string>
+    <string name="core_wifi_request_denied">System denied the Wi-Fi toggle request</string>
+    <string name="core_bluetooth_permission_missing">Missing Bluetooth connect permission (BLUETOOTH_CONNECT)</string>
+    <string name="core_bluetooth_no_adapter">This device has no Bluetooth adapter</string>
+    <string name="core_bluetooth_already_target">Bluetooth is already in the target state</string>
+    <string name="core_bluetooth_request_accepted">System accepted the Bluetooth toggle request</string>
+    <string name="core_bluetooth_request_denied">System denied the Bluetooth toggle request; Android 13+ restricts apps from toggling Bluetooth</string>
+    <string name="core_url_missing">No URL configured</string>
+    <string name="core_url_scheme_unsupported">Only http/https is supported</string>
+    <string name="core_url_opened">Link opened</string>
+    <string name="core_dnd_access_denied">Do Not Disturb access not granted; please grant it in system settings</string>
+    <string name="core_dnd_enabled">Do Not Disturb enabled (priority only)</string>
+    <string name="core_dnd_disabled">Do Not Disturb disabled</string>
+    <string name="core_media_key_sent">Media key sent (best-effort)</string>
+    <string name="core_phone_missing">No phone number configured</string>
+    <string name="core_sms_opened">SMS composer opened with prefilled text</string>
+    <string name="core_dial_opened">Dialer opened</string>
+
+    <!-- CoreActions completion notification -->
+    <string name="core_success">Success (%1$d steps)</string>
+    <string name="core_summary_fail">%1$d steps failed, %2$d restricted by the system</string>
+    <string name="core_task_done">Task \"%1$s\" %2$s</string>
+</resources>

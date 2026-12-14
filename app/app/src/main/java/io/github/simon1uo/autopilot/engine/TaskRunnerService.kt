@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import io.github.simon1uo.autopilot.R
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.RuntimeStateRepository
 import io.github.simon1uo.autopilot.data.TaskRepository
@@ -35,7 +36,7 @@ class TaskRunnerService : Service() {
         }
         try {
             if (foreground !== this) {
-                startForeground(NOTIFICATION_ID, notification("AutoPilot", "等待执行任务"))
+                startForeground(NOTIFICATION_ID, notification("AutoPilot", getString(R.string.core_runner_waiting)))
                 foreground = this
             }
         } catch (e: RuntimeException) {
@@ -150,9 +151,9 @@ class TaskRunnerService : Service() {
                     return
                 }
                 _runningTaskId.value = task.id
-                foreground?.progress(task.name, "准备执行")
+                foreground?.progress(task.name, ctx.getString(R.string.core_runner_preparing))
                 val entry = CoreActions.runTask(ctx, task, request.source, request.scheduledAt) { index, total, label ->
-                    foreground?.progress(task.name, "$index/$total  $label")
+                    foreground?.progress(task.name, ctx.getString(R.string.core_runner_progress, index, total, label))
                 }
                 runCatching {
                     RuntimeStateRepository(ctx).recordOutcome(

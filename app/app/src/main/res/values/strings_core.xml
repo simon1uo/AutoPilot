@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ConditionEvaluator 条件未满足失败原因 -->
+    <string name="core_condition_unmet">条件未满足：%1$s</string>
+
+    <!-- TaskRunnerService 前台通知 -->
+    <string name="core_runner_waiting">等待执行任务</string>
+    <string name="core_runner_preparing">准备执行</string>
+    <string name="core_runner_progress">%1$d/%2$d  %3$s</string>
+
+    <!-- CoreActions 步骤结果 -->
+    <string name="core_aborted_previous_step">前一步执行失败，任务已中止</string>
+    <string name="core_step_disabled">此步骤已停用</string>
+    <string name="core_restricted_permission">权限或系统限制：%1$s</string>
+    <string name="core_notifications_disabled">系统已关闭应用通知</string>
+    <string name="core_screen_already_on">屏幕已点亮</string>
+    <string name="core_launch_no_package">未配置目标 App</string>
+    <string name="core_launch_component_not_found">找不到 %1$s 的启动组件</string>
+    <string name="core_wifi_already_target">WiFi 已处于目标状态</string>
+    <string name="core_wifi_restricted_android10">Android 10+ 限制应用切换 WiFi</string>
+    <string name="core_wifi_request_accepted">系统已接受 WiFi 切换请求</string>
+    <string name="core_wifi_request_denied">系统拒绝 WiFi 切换请求</string>
+    <string name="core_bluetooth_permission_missing">缺少蓝牙连接权限（BLUETOOTH_CONNECT）</string>
+    <string name="core_bluetooth_no_adapter">此设备没有蓝牙适配器</string>
+    <string name="core_bluetooth_already_target">蓝牙已处于目标状态</string>
+    <string name="core_bluetooth_request_accepted">系统已接受蓝牙切换请求</string>
+    <string name="core_bluetooth_request_denied">系统拒绝蓝牙切换请求，Android 13+ 限制应用切换蓝牙</string>
+    <string name="core_url_missing">未配置 URL</string>
+    <string name="core_url_scheme_unsupported">仅支持 http/https</string>
+    <string name="core_url_opened">已打开链接</string>
+    <string name="core_dnd_access_denied">未授权『勿扰访问』，请在系统设置授予</string>
+    <string name="core_dnd_enabled">已开启勿扰（仅优先）</string>
+    <string name="core_dnd_disabled">已关闭勿扰</string>
+    <string name="core_media_key_sent">已发送媒体按键（best-effort）</string>
+    <string name="core_phone_missing">未配置号码</string>
+    <string name="core_sms_opened">已打开短信预填</string>
+    <string name="core_dial_opened">已打开拨号</string>
+
+    <!-- CoreActions 完成通知 -->
+    <string name="core_success">执行成功（%1$d 步）</string>
+    <string name="core_summary_fail">%1$d 步失败，%2$d 步受系统限制</string>
+    <string name="core_task_done">任务「%1$s」%2$s</string>
+</resources>
