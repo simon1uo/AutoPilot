@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import io.github.simon1uo.autopilot.R
 
 /**
  * 可靠性自检 + OEM 防杀向导（v0.8.0）。
@@ -57,55 +58,55 @@ object ReliabilityAdvisor {
             val ok = Permissions.isGranted(ctx, Permissions.Perm.EXACT_ALARM)
             items += CheckItem(
                 key = "exact_alarm",
-                title = "精确闹钟",
+                title = ctx.getString(R.string.rag_title_exact_alarm),
                 status = if (ok) Status.OK else Status.NEED_ACTION,
-                desc = if (ok) "已授予，定时任务可准时触发" else "未授予，系统可能延迟触发；请在「闹钟和提醒」中允许",
+                desc = if (ok) ctx.getString(R.string.rag_desc_exact_alarm_ok) else ctx.getString(R.string.rag_desc_exact_alarm_no),
             )
         }
 
         val batteryOk = Permissions.isGranted(ctx, Permissions.Perm.BATTERY_OPT)
         items += CheckItem(
             key = "battery",
-            title = "电池优化白名单",
+            title = ctx.getString(R.string.rag_title_battery),
             status = if (batteryOk) Status.OK else Status.NEED_ACTION,
-            desc = if (batteryOk) "已忽略电池优化，后台更稳定" else "未加入白名单，后台任务可能被清理；建议设为「不优化」",
+            desc = if (batteryOk) ctx.getString(R.string.rag_desc_battery_ok) else ctx.getString(R.string.rag_desc_battery_no),
         )
 
         if (Permissions.isRelevant(ctx, Permissions.Perm.POST_NOTIF)) {
             val ok = Permissions.isGranted(ctx, Permissions.Perm.POST_NOTIF)
             items += CheckItem(
                 key = "notif",
-                title = "通知权限",
+                title = ctx.getString(R.string.rag_title_notif),
                 status = if (ok) Status.OK else Status.NEED_ACTION,
-                desc = if (ok) "可正常发送任务提醒与常驻通知" else "通知被关闭，任务提醒与服务通知将不可见",
+                desc = if (ok) ctx.getString(R.string.rag_desc_notif_ok) else ctx.getString(R.string.rag_desc_notif_no),
             )
         }
 
         notificationChannelState(ctx)?.let { (status, desc) ->
-            items += CheckItem("notif_channel", "通知渠道", status, desc)
+            items += CheckItem("notif_channel", ctx.getString(R.string.rag_title_notif_channel), status, desc)
         }
 
         val overlayOk = Permissions.isGranted(ctx, Permissions.Perm.OVERLAY)
         items += CheckItem(
             key = "overlay",
-            title = "悬浮窗权限",
+            title = ctx.getString(R.string.rag_title_overlay),
             status = if (overlayOk) Status.OK else Status.NEED_ACTION,
-            desc = if (overlayOk) "已授权，有助于后台唤醒并打开 App" else "未授权，Android 10+ 从后台打开 App 可能被拦截",
+            desc = if (overlayOk) ctx.getString(R.string.rag_desc_overlay_ok) else ctx.getString(R.string.rag_desc_overlay_no),
         )
 
         // —— 厂商私有项：无法检测，统一 UNKNOWN + 引导 ——
-        items += CheckItem("autostart", "自启动", Status.UNKNOWN, autostartPath(brand))
+        items += CheckItem("autostart", ctx.getString(R.string.rag_title_autostart), Status.UNKNOWN, autostartPath(ctx, brand))
         when (brand) {
             OemBrand.XIAOMI -> {
-                items += CheckItem("background_popup", "后台弹出界面", Status.UNKNOWN, backgroundPopupPath())
-                items += CheckItem("persistent_notif", "常驻通知", Status.UNKNOWN, persistentNotifPath())
-                items += CheckItem("associate_start", "关联启动", Status.UNKNOWN, associateStartPath(brand))
+                items += CheckItem("background_popup", ctx.getString(R.string.rag_title_background_popup), Status.UNKNOWN, backgroundPopupPath(ctx))
+                items += CheckItem("persistent_notif", ctx.getString(R.string.rag_title_persistent_notif), Status.UNKNOWN, persistentNotifPath(ctx))
+                items += CheckItem("associate_start", ctx.getString(R.string.rag_title_associate_start), Status.UNKNOWN, associateStartPath(ctx, brand))
             }
             OemBrand.HUAWEI, OemBrand.HONOR, OemBrand.OPPO, OemBrand.VIVO ->
-                items += CheckItem("associate_start", "关联启动", Status.UNKNOWN, associateStartPath(brand))
+                items += CheckItem("associate_start", ctx.getString(R.string.rag_title_associate_start), Status.UNKNOWN, associateStartPath(ctx, brand))
             else -> Unit // 三星/魅族/未知机型：自启动 + 省电策略即可
         }
-        items += CheckItem("power_saving", "省电策略 / 后台运行", Status.UNKNOWN, powerSavingPath(brand))
+        items += CheckItem("power_saving", ctx.getString(R.string.rag_title_power_saving), Status.UNKNOWN, powerSavingPath(ctx, brand))
 
         return items
     }
@@ -117,14 +118,14 @@ object ReliabilityAdvisor {
     private fun notificationChannelState(ctx: Context): Pair<Status, String>? {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return null
         if (!nm.areNotificationsEnabled())
-            return Status.NEED_ACTION to "系统已关闭应用通知，任务提醒无法送达"
+            return Status.NEED_ACTION to ctx.getString(R.string.rag_desc_channel_disabled)
         val blocked = listOf("autopilot_task", "autopilot_run")
             .mapNotNull { nm.getNotificationChannel(it) }
             .any { it.importance == NotificationManager.IMPORTANCE_NONE }
         return if (blocked)
-            Status.NEED_ACTION to "「任务通知 / 任务执行」渠道被关闭或静音，请在通知设置中恢复"
+            Status.NEED_ACTION to ctx.getString(R.string.rag_desc_channel_blocked)
         else
-            Status.OK to "通知渠道正常，未被静音或关闭"
+            Status.OK to ctx.getString(R.string.rag_desc_channel_ok)
     }
 
     /**
@@ -218,37 +219,40 @@ object ReliabilityAdvisor {
 
     // —— 文字引导路径 ——
 
-    private fun autostartPath(brand: OemBrand): String = when (brand) {
-        OemBrand.XIAOMI -> "MIUI/HyperOS：设置 → 应用设置 → 应用管理 → AutoPilot → 自启动 → 允许（无法检测，需手动确认）"
-        OemBrand.HUAWEI, OemBrand.HONOR -> "EMUI/MagicOS：设置 → 应用 → 应用启动管理 → AutoPilot → 允许自启动与后台活动（无法检测，需手动确认）"
-        OemBrand.OPPO -> "ColorOS/realme UI：设置 → 应用管理 → AutoPilot → 自启动 → 允许（无法检测，需手动确认）"
-        OemBrand.VIVO -> "OriginOS/Funtouch：设置 → 应用与权限 → 权限管理 → 自启动 → 允许（无法检测，需手动确认）"
-        OemBrand.SAMSUNG -> "One UI：设置 → 应用 → AutoPilot → 电池 → 允许后台活动（无法检测，需手动确认）"
-        OemBrand.MEIZU -> "Flyme：设置 → 应用管理 → AutoPilot → 权限 → 自启动 → 允许（无法检测，需手动确认）"
-        OemBrand.OTHER -> "在系统设置的「应用管理 / 电池」中允许 AutoPilot 自启动与后台运行（无法检测，需手动确认）"
+    private fun autostartPath(ctx: Context, brand: OemBrand): String = when (brand) {
+        OemBrand.XIAOMI -> ctx.getString(R.string.rag_autostart_xiaomi)
+        OemBrand.HUAWEI -> ctx.getString(R.string.rag_autostart_huawei)
+        OemBrand.HONOR -> ctx.getString(R.string.rag_autostart_honor)
+        OemBrand.OPPO -> ctx.getString(R.string.rag_autostart_oppo)
+        OemBrand.VIVO -> ctx.getString(R.string.rag_autostart_vivo)
+        OemBrand.SAMSUNG -> ctx.getString(R.string.rag_autostart_samsung)
+        OemBrand.MEIZU -> ctx.getString(R.string.rag_autostart_meizu)
+        OemBrand.OTHER -> ctx.getString(R.string.rag_autostart_other)
     }
 
-    private fun backgroundPopupPath(): String =
-        "MIUI/HyperOS：设置 → 应用设置 → 应用管理 → AutoPilot → 权限 → 其他权限 → 后台弹出界面 → 允许（无公开接口，需手动确认）"
+    private fun backgroundPopupPath(ctx: Context): String =
+        ctx.getString(R.string.rag_background_popup_path)
 
-    private fun persistentNotifPath(): String =
-        "MIUI/HyperOS：设置 → 应用设置 → 应用管理 → AutoPilot → 权限 → 其他权限 → 常驻通知 → 允许（无法检测，需手动确认）"
+    private fun persistentNotifPath(ctx: Context): String =
+        ctx.getString(R.string.rag_persistent_notif_path)
 
-    private fun associateStartPath(brand: OemBrand): String = when (brand) {
-        OemBrand.XIAOMI -> "MIUI/HyperOS：设置 → 应用设置 → 应用管理 → AutoPilot → 权限 → 其他权限 → 关联启动 → 允许（无法检测，需手动确认）"
-        OemBrand.HUAWEI, OemBrand.HONOR -> "在「应用启动管理」中允许 AutoPilot 关联启动 / 后台活动（无法检测，需手动确认）"
-        OemBrand.OPPO -> "ColorOS：允许 AutoPilot 关联启动 / 后台运行（无法检测，需手动确认）"
-        OemBrand.VIVO -> "OriginOS：允许 AutoPilot 关联启动 / 后台运行（无法检测，需手动确认）"
-        else -> "允许 AutoPilot 关联启动 / 后台拉起其他应用（无法检测，需手动确认）"
+    private fun associateStartPath(ctx: Context, brand: OemBrand): String = when (brand) {
+        OemBrand.XIAOMI -> ctx.getString(R.string.rag_associate_start_xiaomi)
+        OemBrand.HUAWEI -> ctx.getString(R.string.rag_associate_start_huawei)
+        OemBrand.HONOR -> ctx.getString(R.string.rag_associate_start_honor)
+        OemBrand.OPPO -> ctx.getString(R.string.rag_associate_start_oppo)
+        OemBrand.VIVO -> ctx.getString(R.string.rag_associate_start_vivo)
+        else -> ctx.getString(R.string.rag_associate_start_other)
     }
 
-    private fun powerSavingPath(brand: OemBrand): String = when (brand) {
-        OemBrand.XIAOMI -> "MIUI/HyperOS：设置 → 应用设置 → 应用管理 → AutoPilot → 省电策略 → 无限制（无法检测，需手动确认）"
-        OemBrand.HUAWEI, OemBrand.HONOR -> "设置 → 电池 → 应用耗电管理 → AutoPilot → 允许后台活动（无法检测，需手动确认）"
-        OemBrand.OPPO -> "设置 → 电池 → 应用耗电管理 → AutoPilot → 允许后台运行（无法检测，需手动确认）"
-        OemBrand.VIVO -> "设置 → 电池 → 后台高耗电 → AutoPilot → 允许（无法检测，需手动确认）"
-        OemBrand.SAMSUNG -> "设置 → 电池 → 后台使用限制 → 从「休眠应用」中移除 AutoPilot（无法检测，需手动确认）"
-        OemBrand.MEIZU -> "设置 → 电量管理 → 待机耗电管理 → AutoPilot → 允许后台运行（无法检测，需手动确认）"
-        OemBrand.OTHER -> "将电池策略设为「无限制 / 允许后台活动」，避免 Doze 清理（无法检测，需手动确认）"
+    private fun powerSavingPath(ctx: Context, brand: OemBrand): String = when (brand) {
+        OemBrand.XIAOMI -> ctx.getString(R.string.rag_power_saving_xiaomi)
+        OemBrand.HUAWEI -> ctx.getString(R.string.rag_power_saving_huawei)
+        OemBrand.HONOR -> ctx.getString(R.string.rag_power_saving_honor)
+        OemBrand.OPPO -> ctx.getString(R.string.rag_power_saving_oppo)
+        OemBrand.VIVO -> ctx.getString(R.string.rag_power_saving_vivo)
+        OemBrand.SAMSUNG -> ctx.getString(R.string.rag_power_saving_samsung)
+        OemBrand.MEIZU -> ctx.getString(R.string.rag_power_saving_meizu)
+        OemBrand.OTHER -> ctx.getString(R.string.rag_power_saving_other)
     }
 }

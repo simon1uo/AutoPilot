@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import io.github.simon1uo.autopilot.MainActivity
+import io.github.simon1uo.autopilot.R
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.SettingsStore
 
@@ -42,7 +43,7 @@ object RuleInspector {
                 val notifications = ctx.getSystemService(NotificationManager::class.java)
                 if (notifications.getNotificationChannel(CHANNEL_ID) == null) {
                     notifications.createNotificationChannel(
-                        NotificationChannel(CHANNEL_ID, "可靠性提醒", NotificationManager.IMPORTANCE_DEFAULT)
+                        NotificationChannel(CHANNEL_ID, ctx.getString(R.string.eng_inspector_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
                     )
                 }
                 val contentIntent = PendingIntent.getActivity(
@@ -52,8 +53,8 @@ object RuleInspector {
                 )
                 notifications.notify(NOTIFY_ID, Notification.Builder(ctx, CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
-                    .setContentTitle("建议检查可靠性设置")
-                    .setContentText("检测到 $need 项可靠性设置需检查（升级/重启后），点击查看")
+                    .setContentTitle(ctx.getString(R.string.eng_inspector_notify_title))
+                    .setContentText(ctx.getString(R.string.eng_inspector_notify_body, need))
                     .setContentIntent(contentIntent)
                     .setAutoCancel(true)
                     .build())

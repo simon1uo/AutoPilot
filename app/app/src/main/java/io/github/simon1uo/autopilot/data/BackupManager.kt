@@ -2,6 +2,7 @@ package io.github.simon1uo.autopilot.data
 
 import android.content.Context
 import android.content.Intent
+import io.github.simon1uo.autopilot.R
 import io.github.simon1uo.autopilot.engine.Permissions
 import io.github.simon1uo.autopilot.model.ActionType
 import io.github.simon1uo.autopilot.model.Task
@@ -96,18 +97,18 @@ class BackupManager(private val filesDir: File) {
                         ) != null
                 }.getOrDefault(false)
                 if (!installed) {
-                    issues.add("任务「${task.name}」的目标 App「$pkg」可能未安装")
+                    issues.add(ctx.getString(R.string.eng_health_app_not_installed, task.name, pkg))
                 }
             }
         }
         val readiness = Permissions.readUnattendedReadiness(ctx)
-        if (!readiness.canScheduleExact) issues.add("精确闹钟未授权")
-        if (!readiness.ignoringBatteryOpt) issues.add("电池优化白名单未开启")
-        if (!readiness.canPostNotifications) issues.add("通知权限未开启")
+        if (!readiness.canScheduleExact) issues.add(ctx.getString(R.string.eng_health_exact_alarm_not_granted))
+        if (!readiness.ignoringBatteryOpt) issues.add(ctx.getString(R.string.eng_health_battery_opt_not_whitelisted))
+        if (!readiness.canPostNotifications) issues.add(ctx.getString(R.string.eng_health_notifications_not_granted))
         val now = System.currentTimeMillis()
         for (task in tasks) {
             if (task.onceAt > 0 && task.onceAt < now) {
-                issues.add("${task.name} 是一次性任务且已过期")
+                issues.add(ctx.getString(R.string.eng_health_once_task_expired, task.name))
             }
         }
         return issues

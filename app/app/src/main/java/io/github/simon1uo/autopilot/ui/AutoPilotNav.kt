@@ -118,8 +118,8 @@ fun AutoPilotNav(vm: TaskViewModel = viewModel(), initialHistoryTaskId: Long? = 
                         onShowPrivacy = { screen = Screen.PRIVACY },
                         onShowLicenses = { screen = Screen.LICENSES },
                     )
-                    Screen.PRIVACY -> TextDocScreen("隐私政策", PRIVACY_TEXT) { screen = Screen.SETTINGS }
-                    Screen.LICENSES -> TextDocScreen("开源许可", LICENSES_TEXT) { screen = Screen.SETTINGS }
+                    Screen.PRIVACY -> TextDocScreen(stringResource(R.string.doc_privacy_title), stringResource(R.string.doc_privacy_body)) { screen = Screen.SETTINGS }
+                    Screen.LICENSES -> TextDocScreen(stringResource(R.string.doc_licenses_title), stringResource(R.string.doc_licenses_body)) { screen = Screen.SETTINGS }
                 }
             }
         }

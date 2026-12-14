@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- BackupManager.healthCheck issue messages -->
+    <string name="eng_health_app_not_installed">Task \"%1$s\": target app \"%2$s\" may not be installed</string>
+    <string name="eng_health_exact_alarm_not_granted">Exact alarms are not authorized</string>
+    <string name="eng_health_battery_opt_not_whitelisted">Battery optimization whitelist is not enabled</string>
+    <string name="eng_health_notifications_not_granted">Notification permission is not granted</string>
+    <string name="eng_health_once_task_expired">%1$s is a one-time task and has expired</string>
+
+    <!-- RuleInspector inspection notification messages -->
+    <string name="eng_inspector_channel_name">Reliability alerts</string>
+    <string name="eng_inspector_notify_title">Review your reliability settings</string>
+    <string name="eng_inspector_notify_body">Detected %1$d reliability setting(s) that need attention (after upgrade/restart). Tap to review.</string>
+</resources>

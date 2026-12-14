@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Check item titles -->
+    <string name="rag_title_exact_alarm">Exact alarms</string>
+    <string name="rag_title_battery">Battery optimization whitelist</string>
+    <string name="rag_title_notif">Notification permission</string>
+    <string name="rag_title_notif_channel">Notification channel</string>
+    <string name="rag_title_overlay">Overlay permission</string>
+    <string name="rag_title_autostart">Autostart</string>
+    <string name="rag_title_background_popup">Background pop-up</string>
+    <string name="rag_title_persistent_notif">Persistent notification</string>
+    <string name="rag_title_associate_start">Associated launch</string>
+    <string name="rag_title_power_saving">Power saving / background running</string>
+
+    <!-- Exact alarms -->
+    <string name="rag_desc_exact_alarm_ok">Granted; scheduled tasks can trigger on time</string>
+    <string name="rag_desc_exact_alarm_no">Not granted; the system may delay triggers. Allow it under "Alarms &amp; reminders"</string>
+
+    <!-- Battery optimization whitelist -->
+    <string name="rag_desc_battery_ok">Battery optimization ignored; more stable in the background</string>
+    <string name="rag_desc_battery_no">Not whitelisted; background tasks may be killed. Set it to "Not optimized"</string>
+
+    <!-- Notification permission -->
+    <string name="rag_desc_notif_ok">Task reminders and persistent notifications can be sent normally</string>
+    <string name="rag_desc_notif_no">Notifications are off; task reminders and service notifications will be hidden</string>
+
+    <!-- Notification channel -->
+    <string name="rag_desc_channel_disabled">App notifications are disabled system-wide; task reminders cannot be delivered</string>
+    <string name="rag_desc_channel_blocked">The "Task notifications / Task runs" channel is off or muted. Restore it in notification settings</string>
+    <string name="rag_desc_channel_ok">Notification channel is normal, not muted or disabled</string>
+
+    <!-- Overlay permission -->
+    <string name="rag_desc_overlay_ok">Granted; helps wake up and open the app from the background</string>
+    <string name="rag_desc_overlay_no">Not granted; opening the app from the background may be blocked on Android 10+</string>
+
+    <!-- Autostart path (per brand) -->
+    <string name="rag_autostart_xiaomi">MIUI/HyperOS: Settings → Apps → Manage apps → AutoPilot → Autostart → Allow (cannot be detected; confirm manually)</string>
+    <string name="rag_autostart_huawei">EMUI/MagicOS: Settings → Apps → App launch → AutoPilot → Allow autostart and background activity (cannot be detected; confirm manually)</string>
+    <string name="rag_autostart_honor">EMUI/MagicOS: Settings → Apps → App launch → AutoPilot → Allow autostart and background activity (cannot be detected; confirm manually)</string>
+    <string name="rag_autostart_oppo">ColorOS/realme UI: Settings → App management → AutoPilot → Autostart → Allow (cannot be detected; confirm manually)</string>
+    <string name="rag_autostart_vivo">OriginOS/Funtouch: Settings → Apps &amp; permissions → Permission management → Autostart → Allow (cannot be detected; confirm manually)</string>
+    <string name="rag_autostart_samsung">One UI: Settings → Apps → AutoPilot → Battery → Allow background activity (cannot be detected; confirm manually)</string>
+    <string name="rag_autostart_meizu">Flyme: Settings → App management → AutoPilot → Permissions → Autostart → Allow (cannot be detected; confirm manually)</string>
+    <string name="rag_autostart_other">Allow AutoPilot to autostart and run in the background under Settings "App management / Battery" (cannot be detected; confirm manually)</string>
+
+    <!-- Background pop-up path -->
+    <string name="rag_background_popup_path">MIUI/HyperOS: Settings → Apps → Manage apps → AutoPilot → Permissions → Other permissions → Background pop-up → Allow (no public API; confirm manually)</string>
+
+    <!-- Persistent notification path -->
+    <string name="rag_persistent_notif_path">MIUI/HyperOS: Settings → Apps → Manage apps → AutoPilot → Permissions → Other permissions → Persistent notification → Allow (cannot be detected; confirm manually)</string>
+
+    <!-- Associated launch path (per brand) -->
+    <string name="rag_associate_start_xiaomi">MIUI/HyperOS: Settings → Apps → Manage apps → AutoPilot → Permissions → Other permissions → Associated launch → Allow (cannot be detected; confirm manually)</string>
+    <string name="rag_associate_start_huawei">Allow AutoPilot associated launch / background activity under "App launch" (cannot be detected; confirm manually)</string>
+    <string name="rag_associate_start_honor">Allow AutoPilot associated launch / background activity under "App launch" (cannot be detected; confirm manually)</string>
+    <string name="rag_associate_start_oppo">ColorOS: Allow AutoPilot associated launch / background running (cannot be detected; confirm manually)</string>
+    <string name="rag_associate_start_vivo">OriginOS: Allow AutoPilot associated launch / background running (cannot be detected; confirm manually)</string>
+    <string name="rag_associate_start_other">Allow AutoPilot associated launch / launching other apps from the background (cannot be detected; confirm manually)</string>
+
+    <!-- Power saving / background running path (per brand) -->
+    <string name="rag_power_saving_xiaomi">MIUI/HyperOS: Settings → Apps → Manage apps → AutoPilot → Battery saver → No restrictions (cannot be detected; confirm manually)</string>
+    <string name="rag_power_saving_huawei">Settings → Battery → App power consumption management → AutoPilot → Allow background activity (cannot be detected; confirm manually)</string>
+    <string name="rag_power_saving_honor">Settings → Battery → App power consumption management → AutoPilot → Allow background activity (cannot be detected; confirm manually)</string>
+    <string name="rag_power_saving_oppo">Settings → Battery → App power consumption management → AutoPilot → Allow background running (cannot be detected; confirm manually)</string>
+    <string name="rag_power_saving_vivo">Settings → Battery → High background power consumption → AutoPilot → Allow (cannot be detected; confirm manually)</string>
+    <string name="rag_power_saving_samsung">Settings → Battery → Background usage limits → Remove AutoPilot from "Sleeping apps" (cannot be detected; confirm manually)</string>
+    <string name="rag_power_saving_meizu">Settings → Power management → Standby power management → AutoPilot → Allow background running (cannot be detected; confirm manually)</string>
+    <string name="rag_power_saving_other">Set the battery policy to "No restrictions / Allow background activity" to avoid Doze cleanup (cannot be detected; confirm manually)</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- BackupManager.healthCheck 体检问题文案 -->
+    <string name="eng_health_app_not_installed">任务「%1$s」的目标 App「%2$s」可能未安装</string>
+    <string name="eng_health_exact_alarm_not_granted">精确闹钟未授权</string>
+    <string name="eng_health_battery_opt_not_whitelisted">电池优化白名单未开启</string>
+    <string name="eng_health_notifications_not_granted">通知权限未开启</string>
+    <string name="eng_health_once_task_expired">%1$s 是一次性任务且已过期</string>
+
+    <!-- RuleInspector 巡检通知文案 -->
+    <string name="eng_inspector_channel_name">可靠性提醒</string>
+    <string name="eng_inspector_notify_title">建议检查可靠性设置</string>
+    <string name="eng_inspector_notify_body">检测到 %1$d 项可靠性设置需检查（升级/重启后），点击查看</string>
+</resources>
