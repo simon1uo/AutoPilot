@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.simon1uo.autopilot.R
 import io.github.simon1uo.autopilot.engine.Permissions
 import io.github.simon1uo.autopilot.engine.ReliabilityAdvisor
 import io.github.simon1uo.autopilot.data.RuntimeStateRepository
@@ -114,7 +116,9 @@ fun TaskListScreen(
                 Column(Modifier.weight(1f)) {
                     Text("AutoPilot", color = c.textPrimary, fontSize = 28.sp, fontWeight = FontWeight.Black)
                     Text(
-                        if (tasks.isEmpty()) "还没有任务" else "共 ${tasks.size} 个任务" + if (filtered.size != tasks.size) " · 筛选出 ${filtered.size}" else "",
+                        if (tasks.isEmpty()) stringResource(R.string.tl_no_tasks)
+                        else stringResource(R.string.tl_total, tasks.size) +
+                            if (filtered.size != tasks.size) " " + stringResource(R.string.tl_filtered, filtered.size) else "",
                         color = c.textTertiary, style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -124,7 +128,7 @@ fun TaskListScreen(
                 }) {
                     Icon(
                         if (selectionMode) Icons.Outlined.Close else Icons.Outlined.Checklist,
-                        "选择", tint = if (selectionMode) c.accent else c.textSecondary,
+                        stringResource(R.string.tl_select), tint = if (selectionMode) c.accent else c.textSecondary,
                     )
                 }
             }
@@ -148,7 +152,7 @@ fun TaskListScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Outlined.FilterList, "筛选",
+                            Icons.Outlined.FilterList, stringResource(R.string.tl_filter),
                             tint = if (showFilter || showOnlyEnabled) c.onAccent else c.textSecondary,
                             modifier = Modifier.size(20.dp),
                         )
@@ -161,7 +165,7 @@ fun TaskListScreen(
                     ) {
                         FilterChip(
                             selected = showOnlyEnabled, onClick = { showOnlyEnabled = !showOnlyEnabled },
-                            label = { Text("仅启用", fontSize = 12.sp) },
+                            label = { Text(stringResource(R.string.tl_only_enabled), fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = c.accent, selectedLabelColor = c.onAccent,
                                 containerColor = c.card, labelColor = c.textSecondary,
@@ -170,7 +174,7 @@ fun TaskListScreen(
                         if (showOnlyEnabled || query.isNotBlank()) {
                             FilterChip(
                                 selected = false, onClick = { showOnlyEnabled = false; query = "" },
-                                label = { Text("清除", fontSize = 12.sp) },
+                                label = { Text(stringResource(R.string.tl_clear), fontSize = 12.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     containerColor = c.card, labelColor = c.textSecondary,
                                 ),
@@ -187,7 +191,7 @@ fun TaskListScreen(
                         FilterChip(
                             selected = selectedTag == null,
                             onClick = { selectedTag = null },
-                            label = { Text("全部", fontSize = 12.sp) },
+                            label = { Text(stringResource(R.string.tl_all), fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = c.accent, selectedLabelColor = c.onAccent,
                                 containerColor = c.card, labelColor = c.textSecondary,
@@ -218,10 +222,10 @@ fun TaskListScreen(
                         .clip(RoundedCornerShape(14.dp)).background(c.cardHigh).padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("已选 ${selected.size}", color = c.accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { vm.setEnabledMany(selected.toSet(), true); selected.clear() }, enabled = selected.isNotEmpty()) { Text("启用", color = c.accent) }
-                    TextButton(onClick = { vm.setEnabledMany(selected.toSet(), false); selected.clear() }, enabled = selected.isNotEmpty()) { Text("停用", color = c.textSecondary) }
-                    TextButton(enabled = selected.isNotEmpty(), onClick = { vm.deleteMany(selected.toSet()); selected.clear(); selectionMode = false }) { Text("删除", color = c.danger) }
+                    Text(stringResource(R.string.tl_selected_count, selected.size), color = c.accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { vm.setEnabledMany(selected.toSet(), true); selected.clear() }, enabled = selected.isNotEmpty()) { Text(stringResource(R.string.tl_enable), color = c.accent) }
+                    TextButton(onClick = { vm.setEnabledMany(selected.toSet(), false); selected.clear() }, enabled = selected.isNotEmpty()) { Text(stringResource(R.string.tl_disable), color = c.textSecondary) }
+                    TextButton(enabled = selected.isNotEmpty(), onClick = { vm.deleteMany(selected.toSet()); selected.clear(); selectionMode = false }) { Text(stringResource(R.string.tl_delete), color = c.danger) }
                 }
             }
 
@@ -231,9 +235,9 @@ fun TaskListScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Outlined.Bolt, null, tint = c.accent.copy(alpha = 0.7f), modifier = Modifier.size(56.dp))
                         Spacer(Modifier.height(16.dp))
-                        Text("开始创建第一个自动化任务", color = c.textSecondary, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.tl_empty_title), color = c.textSecondary, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(4.dp))
-                        Text("右下角 + 新建任务", color = c.textTertiary, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.tl_empty_hint), color = c.textTertiary, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             } else {
@@ -251,7 +255,7 @@ fun TaskListScreen(
                             TaskCard(
                                 task = task, latest = latest[task.id], running = running == task.id,
                                 onHistory = { onOpenHistory(task.id) },
-                                nextText = if (task.enabled) vm.nextTimeText(task) else "已停用",
+                                nextText = if (task.enabled) vm.nextTimeText(task) else stringResource(R.string.tl_disabled),
                                 selectionMode = selectionMode,
                                 selected = selected.contains(task.id),
                                 onToggleSelect = {
@@ -278,7 +282,7 @@ fun TaskListScreen(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
                 containerColor = c.accent, contentColor = c.onAccent, shape = RoundedCornerShape(20.dp),
                 icon = { Icon(Icons.Default.Add, null, tint = c.onAccent) },
-                text = { Text("新建任务", fontWeight = FontWeight.Bold, color = c.onAccent) },
+                text = { Text(stringResource(R.string.tl_new_task), fontWeight = FontWeight.Bold, color = c.onAccent) },
             )
         }
     }
@@ -286,16 +290,17 @@ fun TaskListScreen(
         val enabled = SettingsStore(ctx).newTaskEnabledByDefault
         AlertDialog(
             onDismissRequest = { showTemplates = false },
-            title = { Text("选择任务模板") },
+            title = { Text(stringResource(R.string.tl_choose_template)) },
             text = {
                 Column {
+                    val newTaskDefaultName = stringResource(R.string.tl_new_task_default)
                     val templates = listOf(
-                        Triple("定时亮屏开 App", "点亮屏幕后启动指定 App", listOf(Action.wake(), Action.launch(""))),
-                        Triple("定时音量提醒", "设置媒体音量并发送通知", listOf(Action.volume(), Action.notify())),
-                        Triple("睡前勿扰", "开启勿扰并调低音量", listOf(Action.dnd(true), Action.volume(20))),
-                        Triple("上班连WiFi提醒", "发送一条通知", listOf(Action.notify("已连接办公 WiFi"))),
-                        Triple("工作日闹钟", "唤醒屏幕并打开 App", listOf(Action.wake(), Action.launch(""))),
-                        Triple("空白任务", "从空动作序列开始", emptyList()),
+                        Triple(stringResource(R.string.tl_tpl_wake_title), stringResource(R.string.tl_tpl_wake_desc), listOf(Action.wake(), Action.launch(""))),
+                        Triple(stringResource(R.string.tl_tpl_volume_title), stringResource(R.string.tl_tpl_volume_desc), listOf(Action.volume(), Action.notify())),
+                        Triple(stringResource(R.string.tl_tpl_dnd_title), stringResource(R.string.tl_tpl_dnd_desc), listOf(Action.dnd(true), Action.volume(20))),
+                        Triple(stringResource(R.string.tl_tpl_wifi_title), stringResource(R.string.tl_tpl_wifi_desc), listOf(Action.notify(stringResource(R.string.tl_tpl_wifi_msg)))),
+                        Triple(stringResource(R.string.tl_tpl_alarm_title), stringResource(R.string.tl_tpl_alarm_desc), listOf(Action.wake(), Action.launch(""))),
+                        Triple(stringResource(R.string.tl_tpl_blank_title), stringResource(R.string.tl_tpl_blank_desc), emptyList()),
                     )
                     templates.forEach { (title, description, actions) ->
                         ListItem(
@@ -303,37 +308,37 @@ fun TaskListScreen(
                             supportingContent = { Text(description) },
                             modifier = Modifier.clickable {
                                 showTemplates = false
-                                onNew(Task(name = if (actions.isEmpty()) "新任务" else title, enabled = enabled, actions = actions))
+                                onNew(Task(name = if (actions.isEmpty()) newTaskDefaultName else title, enabled = enabled, actions = actions))
                             },
                             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         )
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showTemplates = false }) { Text("取消") } },
+            confirmButton = { TextButton(onClick = { showTemplates = false }) { Text(stringResource(R.string.tl_cancel)) } },
         )
     }
     leakDialog?.let { leak ->
         AlertDialog(
             onDismissRequest = { leakDialog = null },
-            title = { Text("疑似漏跑") },
+            title = { Text(stringResource(R.string.tl_leak_title)) },
             text = {
                 Column {
-                    Text("计划时间：" + formatTimestamp(leak.scheduledFor, "MM-dd HH:mm"))
+                    Text(stringResource(R.string.tl_leak_scheduled, formatTimestamp(leak.scheduledFor, "MM-dd HH:mm")))
                     Spacer(Modifier.height(8.dp))
-                    Text("可能原因：")
+                    Text(stringResource(R.string.tl_leak_reasons))
                     leak.reasons.forEach { reason ->
                         Text("· " + reason, style = MaterialTheme.typography.bodySmall)
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "应用未运行时无法检测，仅打开/下拉刷新时回看，非实时守护。",
+                        stringResource(R.string.tl_leak_note),
                         style = MaterialTheme.typography.bodySmall, color = c.textTertiary,
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { leakDialog = null; onOpenSettings() }) { Text("去自检") } },
-            dismissButton = { TextButton(onClick = { leakDialog = null }) { Text("知道了") } },
+            confirmButton = { TextButton(onClick = { leakDialog = null; onOpenSettings() }) { Text(stringResource(R.string.tl_go_checkup)) } },
+            dismissButton = { TextButton(onClick = { leakDialog = null }) { Text(stringResource(R.string.tl_got_it)) } },
         )
     }
 }
@@ -341,17 +346,18 @@ fun TaskListScreen(
 /** 紧凑胶囊搜索框：小号字、约 44dp 高 */
 @Composable
 fun CompactSearchField(
-    value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String = "搜索任务或应用",
+    value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, placeholder: String? = null,
 ) {
     val c = LocalAutoColors.current
+    val hint = placeholder ?: stringResource(R.string.tl_search_placeholder)
     OutlinedTextField(
         value = value, onValueChange = onChange,
         modifier = modifier.heightIn(min = 52.dp),
-        placeholder = { Text(placeholder, color = c.textTertiary, style = MaterialTheme.typography.bodySmall) },
+        placeholder = { Text(hint, color = c.textTertiary, style = MaterialTheme.typography.bodySmall) },
         leadingIcon = { Icon(Icons.Outlined.Search, null, tint = c.textTertiary, modifier = Modifier.size(18.dp)) },
         trailingIcon = {
             if (value.isNotEmpty()) IconButton(onClick = { onChange("") }, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Outlined.Close, "清除", tint = c.textTertiary, modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.Close, stringResource(R.string.tl_clear), tint = c.textTertiary, modifier = Modifier.size(16.dp))
             }
         },
         singleLine = true,
@@ -377,30 +383,30 @@ private fun ReadinessCard(readiness: io.github.simon1uo.autopilot.engine.Unatten
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)
         .clip(RoundedCornerShape(14.dp)).background(c.card).padding(horizontal = 12.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("无人值守就绪度", Modifier.weight(1f), color = c.textPrimary, fontWeight = FontWeight.SemiBold)
-            TextButton(onClick = onSettings) { Text("权限中心") }
+            Text(stringResource(R.string.tl_readiness_title), Modifier.weight(1f), color = c.textPrimary, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = onSettings) { Text(stringResource(R.string.tl_permission_center)) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (actionable.isEmpty() && unknown == 0) {
-                Pill("全部就绪", fg = c.textSecondary)
+                Pill(stringResource(R.string.tl_all_ready), fg = c.textSecondary)
             }
             actionable.forEach { item ->
                 FilterChip(
                     selected = false,
                     onClick = { if (!ReliabilityAdvisor.openSettings(ctx, item.key)) onSettings() },
-                    label = { Text("${item.title} · 去授权", color = warn) },
+                    label = { Text(stringResource(R.string.tl_go_authorize, item.title), color = warn) },
                 )
             }
             if (unknown > 0) {
                 FilterChip(
                     selected = false,
                     onClick = { onSettings() },
-                    label = { Text("$unknown 项厂商权限需确认", color = c.textSecondary) },
+                    label = { Text(stringResource(R.string.tl_unknown_permissions, unknown), color = c.textSecondary) },
                 )
             }
         }
         if (readiness.isDeviceLocked) {
-            Text("设备处于强锁屏，后台打开外部 App 会受阻。",
+            Text(stringResource(R.string.tl_device_locked),
                 Modifier.padding(vertical = 8.dp), color = warn,
                 style = MaterialTheme.typography.bodySmall)
         }
@@ -438,26 +444,26 @@ fun TaskCard(
                 val onceTime = task.onceAt > 0
                 val onceCompleted = onceTime && !task.enabled && task.onceAt <= System.currentTimeMillis()
                 Text(
-                    if (onceTime) "一次性 · " + formatTimestamp(task.onceAt, "MM-dd HH:mm")
+                    if (onceTime) stringResource(R.string.tl_once, formatTimestamp(task.onceAt, "MM-dd HH:mm"))
                     else if (task.intervalMinutes > 0) task.timeText else "${task.timeText} · ${task.periodText()}",
                     color = c.accent, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium,
                 )
                 val nowMs = System.currentTimeMillis()
                 Text(
                     when {
-                        task.pausedUntil > nowMs -> "已暂停至 " + formatTimestamp(task.pausedUntil, "MM-dd")
-                        task.activeUntil > 0 && nowMs > task.activeUntil -> "已过期"
-                        task.activeFrom > 0 && nowMs < task.activeFrom -> "未到生效日"
-                        onceCompleted -> "已完成"
-                        task.enabled -> "下次 $nextText"
-                        else -> "已停用"
+                        task.pausedUntil > nowMs -> stringResource(R.string.tl_paused_until, formatTimestamp(task.pausedUntil, "MM-dd"))
+                        task.activeUntil > 0 && nowMs > task.activeUntil -> stringResource(R.string.tl_expired)
+                        task.activeFrom > 0 && nowMs < task.activeFrom -> stringResource(R.string.tl_not_started)
+                        onceCompleted -> stringResource(R.string.tl_completed)
+                        task.enabled -> stringResource(R.string.tl_next_run, nextText)
+                        else -> stringResource(R.string.tl_disabled)
                     },
                     color = c.textSecondary, style = MaterialTheme.typography.bodySmall,
                 )
                 if (leak != null) {
                     Spacer(Modifier.height(6.dp))
                     Pill(
-                        text = "疑似漏跑 · 计划 " + formatTimestamp(leak.scheduledFor, "MM-dd HH:mm"),
+                        text = stringResource(R.string.tl_leak_pill, formatTimestamp(leak.scheduledFor, "MM-dd HH:mm")),
                         modifier = Modifier.clickable { onShowLeak() },
                         fg = statusColor(StepStatus.RESTRICTED),
                     )
@@ -467,7 +473,7 @@ fun TaskCard(
         }
         Spacer(Modifier.height(12.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            task.actions.take(3).forEach { a -> Pill(a.type.label) }
+            task.actions.take(3).forEach { a -> Pill(actionLabel(a.type)) }
             if (task.actions.size > 3) Pill("+${task.actions.size - 3}")
         }
         if (!selectionMode) {
@@ -475,12 +481,12 @@ fun TaskCard(
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(Modifier.size(14.dp), color = c.accent, strokeWidth = 2.dp)
-                    Text("正在执行", color = c.accent, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.tl_running), color = c.accent, style = MaterialTheme.typography.bodySmall)
                 }
             }
             latest?.let { entry ->
                 TextButton(onClick = onHistory) {
-                    Text("上次 ${formatTimestamp(entry.startedAt, "HH:mm")} ${entry.resultStatus().displayName()}",
+                    Text(stringResource(R.string.tl_last_run, formatTimestamp(entry.startedAt, "HH:mm"), stepStatusLabel(entry.resultStatus())),
                         color = statusColor(entry.resultStatus()))
                 }
             }
@@ -489,16 +495,16 @@ fun TaskCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onTrigger) {
                     Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(20.dp))
-                    Text("立即执行")
+                    Text(stringResource(R.string.tl_run_now))
                 }
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = onClone) { Icon(Icons.Outlined.ContentCopy, "复制", tint = c.textTertiary, modifier = Modifier.size(20.dp)) }
+                IconButton(onClick = onClone) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.tl_copy), tint = c.textTertiary, modifier = Modifier.size(20.dp)) }
                 Box {
-                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "更多操作", tint = c.textSecondary) }
+                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.tl_more_actions), tint = c.textSecondary) }
                     DropdownMenu(menuOpen, { menuOpen = false }) {
-                        DropdownMenuItem(text = { Text("查看任务日志") }, onClick = { menuOpen = false; onHistory() })
-                        DropdownMenuItem(text = { Text("分享配方") }, onClick = { menuOpen = false; onShareRecipe() })
-                        DropdownMenuItem(text = { Text("删除任务", color = c.danger) }, onClick = { menuOpen = false; onDelete() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.tl_view_logs)) }, onClick = { menuOpen = false; onHistory() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.tl_share_recipe)) }, onClick = { menuOpen = false; onShareRecipe() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.tl_delete_task), color = c.danger) }, onClick = { menuOpen = false; onDelete() })
                     }
                 }
             }
