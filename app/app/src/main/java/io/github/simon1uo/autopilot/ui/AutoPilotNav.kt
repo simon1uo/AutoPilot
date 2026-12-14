@@ -15,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import io.github.simon1uo.autopilot.R
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.simon1uo.autopilot.model.Task
@@ -36,6 +38,7 @@ fun AutoPilotNav(vm: TaskViewModel = viewModel(), initialHistoryTaskId: Long? = 
     var filterRequest by rememberSaveable { mutableIntStateOf(if (initialHistoryTaskId != null) 1 else 0) }
     val stateHolder = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
+    val undoLabel = stringResource(R.string.action_undo)
 
     LifecycleResumeEffect(vm) {
         vm.reloadAll()
@@ -45,7 +48,7 @@ fun AutoPilotNav(vm: TaskViewModel = viewModel(), initialHistoryTaskId: Long? = 
         vm.messages.collect { message ->
             val result = snackbar.showSnackbar(
                 message.text,
-                actionLabel = if (message.undo.isNotEmpty()) "撤销" else null,
+                actionLabel = if (message.undo.isNotEmpty()) undoLabel else null,
                 withDismissAction = message.undo.isNotEmpty(),
                 duration = if (message.undo.isNotEmpty()) SnackbarDuration.Long else SnackbarDuration.Short,
             )
@@ -61,9 +64,9 @@ fun AutoPilotNav(vm: TaskViewModel = viewModel(), initialHistoryTaskId: Long? = 
     }
 
     val tabs = listOf(
-        Triple(Screen.TASKS, "任务", Icons.Outlined.Checklist),
-        Triple(Screen.HISTORY, "日志", Icons.Outlined.History),
-        Triple(Screen.SETTINGS, "设置", Icons.Outlined.Settings),
+        Triple(Screen.TASKS, stringResource(R.string.nav_tasks), Icons.Outlined.Checklist),
+        Triple(Screen.HISTORY, stringResource(R.string.nav_history), Icons.Outlined.History),
+        Triple(Screen.SETTINGS, stringResource(R.string.nav_settings), Icons.Outlined.Settings),
     )
     Scaffold(
         containerColor = colors.bg,

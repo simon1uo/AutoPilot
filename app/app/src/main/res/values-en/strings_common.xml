@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_tasks">Tasks</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+    <string name="action_undo">Undo</string>
+
+    <string name="status_success">Success</string>
+    <string name="status_restricted">Restricted</string>
+    <string name="status_failed">Failed</string>
+    <string name="status_skipped">Skipped</string>
+
+    <string name="action_wake_screen">Wake screen</string>
+    <string name="action_launch_app">Launch app</string>
+    <string name="action_wait">Wait</string>
+    <string name="action_set_volume">Set volume</string>
+    <string name="action_toggle_wifi">Wi-Fi toggle</string>
+    <string name="action_toggle_bluetooth">Bluetooth toggle</string>
+    <string name="action_notify">Notify</string>
+    <string name="action_beep_vibrate">Beep / vibrate</string>
+    <string name="action_open_url">Open URL</string>
+    <string name="action_http_request">HTTP request</string>
+    <string name="action_dnd">Do Not Disturb</string>
+    <string name="action_media_control">Media control</string>
+    <string name="action_dial_sms">Dial / SMS</string>
+
+    <string name="trigger_time">Time trigger</string>
+    <string name="trigger_event">Event trigger</string>
+
+    <string name="event_boot">Boot completed</string>
+    <string name="event_power_connected">Power connected</string>
+    <string name="event_power_disconnected">Power disconnected</string>
+    <string name="event_battery_level">Battery threshold</string>
+    <string name="event_wifi_connected">Wi-Fi connected</string>
+    <string name="event_wifi_disconnected">Wi-Fi disconnected</string>
+    <string name="event_screen_on">Screen on</string>
+    <string name="event_screen_off">Screen off</string>
+
+    <string name="condition_charging">Charging</string>
+    <string name="condition_battery_above">Battery above</string>
+    <string name="condition_battery_below">Battery below</string>
+    <string name="condition_wifi_connected">Wi-Fi connected</string>
+    <string name="condition_wifi_disconnected">Wi-Fi not connected</string>
+    <string name="condition_bluetooth_connected">Bluetooth connected</string>
+    <string name="condition_screen_on">Screen on</string>
+    <string name="condition_screen_off">Screen off</string>
+</resources>
