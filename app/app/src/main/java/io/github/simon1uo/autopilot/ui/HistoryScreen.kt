@@ -282,7 +282,7 @@ private fun HistoryCard(entry: HistoryEntry, expanded: Boolean, toggle: () -> Un
                     Text((step.index + 1).toString().padStart(2, '0'),
                         color = c.textSecondary, style = MaterialTheme.typography.labelMedium)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(step.summary, color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
+                        Text(actionLabel(step.type), color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
                         Text(stringResource(R.string.hs_step_meta, stepStatusLabel(step.status), step.durationMs, (step.attempts - 1).coerceAtLeast(0)),
                             color = statusColor(step.status), style = MaterialTheme.typography.bodySmall)
                         if (step.detail.isNotBlank()) Text(step.detail, color = c.textSecondary, style = MaterialTheme.typography.bodySmall)

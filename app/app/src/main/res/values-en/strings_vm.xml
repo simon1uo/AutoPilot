@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vm_task_deleted">Task already deleted</string>
+    <string name="vm_task_saved">Task saved</string>
+    <string name="vm_queued">Added to the run queue: %1$s</string>
+    <string name="vm_copy_suffix">" copy"</string>
+    <string name="vm_task_copied">Task copied</string>
+    <string name="vm_tasks_deleted">Deleted %1$d task(s)</string>
+    <string name="vm_tasks_restored">Restored %1$d task(s)</string>
+    <string name="vm_enabled">Enabled</string>
+    <string name="vm_disabled">Disabled</string>
+    <string name="vm_status_count">%1$s %2$d task(s)</string>
+    <string name="vm_tasks_imported">Imported %1$d task(s)</string>
+    <string name="vm_tasks_cleared">Tasks cleared</string>
+    <string name="vm_history_cleared">Execution history cleared</string>
+    <string name="vm_history_clear_failed">Failed to clear execution history</string>
+    <string name="vm_operation_failed">Operation failed: %1$s</string>
+    <string name="vm_retry">Please try again</string>
+    <string name="vm_unscheduled">, %1$d task(s) could not schedule alarms</string>
+    <string name="vm_no_schedule">No schedule</string>
+</resources>

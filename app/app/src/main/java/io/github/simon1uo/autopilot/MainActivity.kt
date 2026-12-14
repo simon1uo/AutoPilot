@@ -14,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import io.github.simon1uo.autopilot.control.HttpServerService
 import io.github.simon1uo.autopilot.data.SettingsStore
 import io.github.simon1uo.autopilot.data.TaskRepository
@@ -77,11 +78,11 @@ private fun StartupUpdateCheck() {
     update?.let { r ->
         if (shown) AlertDialog(
             onDismissRequest = { if (!downloading) shown = false },
-            title = { Text(if (downloading) "正在更新" else "发现新版本") },
+            title = { Text(if (downloading) stringResource(R.string.mn_updating) else stringResource(R.string.mn_update_found)) },
             text = {
                 Text(
-                    if (downloading) "正在下载 v${r.latestVersion}… $progress%"
-                    else "新版本 v${r.latestVersion} 可用（当前 v${r.currentVersion}）。是否立即更新？"
+                    if (downloading) stringResource(R.string.mn_downloading, r.latestVersion, progress)
+                    else stringResource(R.string.mn_update_available, r.latestVersion, r.currentVersion)
                 )
             },
             confirmButton = {
@@ -90,12 +91,12 @@ private fun StartupUpdateCheck() {
                     if (canSelfUpdate) {
                         if (!AppUpdater.canInstall(ctx)) {
                             AppUpdater.openInstallPermission(ctx)
-                            android.widget.Toast.makeText(ctx, "请允许「安装未知应用」后重试", android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(ctx, ctx.getString(R.string.mn_install_permission), android.widget.Toast.LENGTH_LONG).show()
                         } else {
                             downloading = true
                             scope.launch {
                                 runCatching { AppUpdater.downloadAndInstall(ctx, r.apkUrl, r.apkSha256) { progress = it } }
-                                    .onFailure { android.widget.Toast.makeText(ctx, "更新失败：${it.message}", android.widget.Toast.LENGTH_LONG).show() }
+                                    .onFailure { android.widget.Toast.makeText(ctx, ctx.getString(R.string.mn_update_failed, it.message ?: ""), android.widget.Toast.LENGTH_LONG).show() }
                                 downloading = false
                                 shown = false
                             }
@@ -107,9 +108,9 @@ private fun StartupUpdateCheck() {
                                 Uri.parse(if (r.releaseUrl.isNotBlank()) r.releaseUrl else "https://github.com/simon1uo/AutoPilot/releases")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
                     }
-                }) { Text(if (BuildConfig.SELF_UPDATE && r.apkUrl.isNotBlank()) "立即更新" else "前往下载") }
+                }) { Text(if (BuildConfig.SELF_UPDATE && r.apkUrl.isNotBlank()) stringResource(R.string.mn_update_now) else stringResource(R.string.mn_go_download)) }
             },
-            dismissButton = { if (!downloading) TextButton(onClick = { shown = false }) { Text("以后再说") } },
+            dismissButton = { if (!downloading) TextButton(onClick = { shown = false }) { Text(stringResource(R.string.mn_later)) } },
         )
     }
 }

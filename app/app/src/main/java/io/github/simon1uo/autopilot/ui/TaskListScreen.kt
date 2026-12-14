@@ -444,8 +444,7 @@ fun TaskCard(
                 val onceTime = task.onceAt > 0
                 val onceCompleted = onceTime && !task.enabled && task.onceAt <= System.currentTimeMillis()
                 Text(
-                    if (onceTime) stringResource(R.string.tl_once, formatTimestamp(task.onceAt, "MM-dd HH:mm"))
-                    else if (task.intervalMinutes > 0) task.timeText else "${task.timeText} · ${task.periodText()}",
+                    taskScheduleText(task),
                     color = c.accent, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium,
                 )
                 val nowMs = System.currentTimeMillis()
@@ -521,16 +520,3 @@ fun NeonSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     ))
 }
 
-
-private fun Task.periodText(): String {
-    if (isCnWorkday) return "中国工作日"
-    if (isAlternating) return "大小周"
-    val selected = (0..6).filter { daysOfWeek.getOrNull(it) == true }
-    return when (selected) {
-        (0..6).toList() -> "每天"
-        (0..4).toList() -> "工作日"
-        listOf(5, 6) -> "周末"
-        emptyList<Int>() -> "未选星期"
-        else -> "周" + selected.joinToString("、") { listOf("一", "二", "三", "四", "五", "六", "日")[it] }
-    }
-}

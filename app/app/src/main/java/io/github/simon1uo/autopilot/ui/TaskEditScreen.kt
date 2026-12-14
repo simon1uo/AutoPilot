@@ -756,7 +756,7 @@ fun TaskEditScreen(
                     }
                     logs.forEachIndexed { i, step ->
                         Text(
-                            stringResource(R.string.te_trial_step_line, i + 1, step.label, step.status.displayName()) +
+                            stringResource(R.string.te_trial_step_line, i + 1, step.label, stepStatusLabel(step.status)) +
                                 if (step.detail.isNotBlank()) " ${step.detail}" else "",
                             color = statusColor(step.status),
                             style = MaterialTheme.typography.bodySmall,
@@ -893,7 +893,7 @@ fun ActionRow(
                 Text(typeLabel, color = c.textPrimary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                 val missingTarget = action.type == ActionType.LAUNCH_APP && action.packageName.isBlank()
                 Text(
-                    if (missingTarget) stringResource(R.string.te_pick_target_app) else action.summary(),
+                    if (missingTarget) stringResource(R.string.te_pick_target_app) else actionSummaryText(action),
                     color = if (missingTarget) c.danger else c.textSecondary,
                     style = MaterialTheme.typography.labelSmall,
                 )
@@ -1044,7 +1044,7 @@ fun ActionConfigDialog(action: Action, wakeHoldSeconds: Int, onSave: (Action) ->
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(if (testing) R.string.te_trial_step_running else R.string.te_trial_step)) }
                 result?.let { step ->
-                    Text("${step.status.displayName()} · ${step.durationMs} ms", color = statusColor(step.status),
+                    Text("${stepStatusLabel(step.status)} · ${step.durationMs} ms", color = statusColor(step.status),
                         style = MaterialTheme.typography.labelLarge)
                     if (step.detail.isNotBlank()) Text(step.detail, color = c.textSecondary)
                 }

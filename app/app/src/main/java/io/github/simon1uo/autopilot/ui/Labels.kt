@@ -66,12 +66,12 @@ fun conditionTypeLabel(type: ConditionType): String = stringResource(
     }
 )
 
+fun stepStatusRes(status: StepStatus): Int = when (status) {
+    StepStatus.SUCCESS -> R.string.status_success
+    StepStatus.RESTRICTED -> R.string.status_restricted
+    StepStatus.FAILED -> R.string.status_failed
+    StepStatus.SKIPPED -> R.string.status_skipped
+}
+
 @Composable
-fun stepStatusLabel(status: StepStatus): String = stringResource(
-    when (status) {
-        StepStatus.SUCCESS -> R.string.status_success
-        StepStatus.RESTRICTED -> R.string.status_restricted
-        StepStatus.FAILED -> R.string.status_failed
-        StepStatus.SKIPPED -> R.string.status_skipped
-    }
-)
+fun stepStatusLabel(status: StepStatus): String = stringResource(stepStatusRes(status))

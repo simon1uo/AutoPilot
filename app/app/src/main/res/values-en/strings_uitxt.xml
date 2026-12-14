@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_once">One-time · %1$s</string>
+    <string name="ux_interval">Every %1$d min</string>
+    <string name="ux_random">%1$s–%2$s random daily</string>
+    <string name="ux_fixed">%1$s</string>
+
+    <string name="ux_period_cn">CN workdays</string>
+    <string name="ux_period_alt">Alternating weeks</string>
+    <string name="ux_period_daily">Every day</string>
+    <string name="ux_period_workday">Workdays</string>
+    <string name="ux_period_weekend">Weekends</string>
+    <string name="ux_period_none">No days selected</string>
+    <string name="ux_period_weekdays">Days %1$s</string>
+    <string name="ux_day_mon">Mon</string>
+    <string name="ux_day_tue">Tue</string>
+    <string name="ux_day_wed">Wed</string>
+    <string name="ux_day_thu">Thu</string>
+    <string name="ux_day_fri">Fri</string>
+    <string name="ux_day_sat">Sat</string>
+    <string name="ux_day_sun">Sun</string>
+    <string name="ux_day_sep">, </string>
+
+    <string name="ux_act_wake">Wake screen</string>
+    <string name="ux_act_launch">Open %1$s</string>
+    <string name="ux_act_wait">Wait %1$d s</string>
+    <string name="ux_act_volume">Volume set to %1$d%%</string>
+    <string name="ux_act_wifi_on">Wi-Fi on</string>
+    <string name="ux_act_wifi_off">Wi-Fi off</string>
+    <string name="ux_act_bt_on">Bluetooth on</string>
+    <string name="ux_act_bt_off">Bluetooth off</string>
+    <string name="ux_act_notify">Notify: %1$s</string>
+    <string name="ux_act_beep">Beep + vibrate</string>
+    <string name="ux_act_open_url">Open %1$s</string>
+    <string name="ux_act_http">HTTP %1$s %2$s</string>
+    <string name="ux_act_dnd_on">DND on</string>
+    <string name="ux_act_dnd_off">DND off</string>
+    <string name="ux_act_media">Media: %1$s</string>
+    <string name="ux_act_sms">SMS: %1$s</string>
+    <string name="ux_act_dial">Dial: %1$s</string>
+    <string name="ux_unknown_app">Unknown app</string>
+    <string name="ux_not_configured">(not set)</string>
+    <string name="ux_empty">(empty)</string>
+</resources>

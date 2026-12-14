@@ -3,6 +3,7 @@ package io.github.simon1uo.autopilot.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.simon1uo.autopilot.R
 import io.github.simon1uo.autopilot.data.HistoryRepository
 import io.github.simon1uo.autopilot.data.RuntimeStateRepository
 import io.github.simon1uo.autopilot.data.TaskRepository
@@ -44,6 +45,11 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
     private val feedback = Channel<UiMessage>(Channel.UNLIMITED)
     val messages = feedback.receiveAsFlow()
 
+    private fun s(id: Int, vararg a: Any): String {
+        val app = getApplication<Application>()
+        return if (a.isEmpty()) app.getString(id) else app.getString(id, *a)
+    }
+
     init {
         reloadAll()
         viewModelScope.launch {
@@ -83,25 +89,25 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
             if (isNew) task.copy(id = nextId(list), order = nextOrder(list)).also { list.add(it) }
             else {
                 val index = list.indexOfFirst { it.id == task.id }
-                check(index >= 0) { "该任务已删除" }
+                check(index >= 0) { s(R.string.vm_task_deleted) }
                 task.copy(order = list[index].order).also { list[index] = it }
             }
         }
-        UiMessage("任务已保存" + schedulingNote(listOf(saved)))
+        UiMessage(s(R.string.vm_task_saved) + schedulingNote(listOf(saved)))
     }
 
     fun toggle(task: Task) = setEnabledMany(setOf(task.id), !task.enabled)
 
     fun triggerNow(task: Task) {
         TaskRunnerService.enqueue(getApplication(), task.id)
-        message("已加入执行队列：${task.name}")
+        message(s(R.string.vm_queued, task.name))
     }
 
     fun clone(task: Task) = mutate {
         val copy = repo.update { list ->
-            task.copy(id = nextId(list), name = task.name + " 副本", order = nextOrder(list)).also { list.add(it) }
+            task.copy(id = nextId(list), name = task.name + s(R.string.vm_copy_suffix), order = nextOrder(list)).also { list.add(it) }
         }
-        UiMessage("已复制任务" + schedulingNote(listOf(copy)))
+        UiMessage(s(R.string.vm_task_copied) + schedulingNote(listOf(copy)))
     }
 
     fun deleteMany(ids: Set<Long>) = mutate {
@@ -110,7 +116,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
         }
         val app = getApplication<Application>()
         removed.forEach { Scheduler.cancel(app, it) }
-        UiMessage("已删除 ${removed.size} 个任务", removed)
+        UiMessage(s(R.string.vm_tasks_deleted, removed.size), removed)
     }
 
     fun restoreTasks(tasks: List<Task>) = mutate {
@@ -121,7 +127,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
                 item
             }
         }
-        UiMessage("已恢复 ${restored.size} 个任务" + schedulingNote(restored))
+        UiMessage(s(R.string.vm_tasks_restored, restored.size) + schedulingNote(restored))
     }
 
     fun setEnabledMany(ids: Set<Long>, enabled: Boolean) = mutate {
@@ -130,8 +136,8 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
                 list[index].copy(enabled = enabled).also { list[index] = it }
             }
         }
-        val status = if (enabled) "已启用" else "已停用"
-        UiMessage("$status ${updated.size} 个任务" + schedulingNote(updated))
+        val status = s(if (enabled) R.string.vm_enabled else R.string.vm_disabled)
+        UiMessage(s(R.string.vm_status_count, status, updated.size) + schedulingNote(updated))
     }
 
     fun importTasks(imported: List<Task>, append: Boolean, onFinished: () -> Unit) = mutate(onFinished = onFinished) {
@@ -146,7 +152,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
         }
         val app = getApplication<Application>()
         previous.forEach { Scheduler.cancel(app, it) }
-        UiMessage("已导入 ${inserted.size} 个任务" + schedulingNote(inserted))
+        UiMessage(s(R.string.vm_tasks_imported, inserted.size) + schedulingNote(inserted))
     }
 
     fun clearTasks() = mutate {
@@ -154,16 +160,16 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
             Scheduler.cancelAll(getApplication())
             it.clear()
         }
-        UiMessage("已清空任务")
+        UiMessage(s(R.string.vm_tasks_cleared))
     }
 
     fun clearHistory() = viewModelScope.launch {
         try {
             withContext(Dispatchers.IO) { historyRepo.clear() }
-            message("已清空执行记录")
+            message(s(R.string.vm_history_cleared))
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            message("清空执行记录失败")
+            message(s(R.string.vm_history_clear_failed))
         }
     }
 
@@ -179,7 +185,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
             onSuccess()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            message("操作失败：${e.localizedMessage ?: "请重试"}")
+            message(s(R.string.vm_operation_failed, e.localizedMessage ?: s(R.string.vm_retry)))
         } finally {
             onFinished()
         }
@@ -189,7 +195,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         var unscheduled = 0
         tasks.forEach { if (Scheduler.schedule(app, it) == null && it.enabled) unscheduled++ }
-        return if (unscheduled > 0) "，$unscheduled 个任务未能安排闹钟" else ""
+        return if (unscheduled > 0) s(R.string.vm_unscheduled, unscheduled) else ""
     }
 
     private fun nextId(tasks: List<Task>): Long {
@@ -201,7 +207,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
     private fun nextOrder(tasks: List<Task>) = (tasks.maxOfOrNull { it.order } ?: -1) + 1
 
     fun nextTimeText(task: Task): String {
-        val time = Scheduler.nextTriggerMillis(task) ?: return "无计划"
+        val time = Scheduler.nextTriggerMillis(task) ?: return s(R.string.vm_no_schedule)
         return SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(time))
     }
 }

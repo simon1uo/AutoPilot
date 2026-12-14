@@ -102,13 +102,6 @@ internal fun HistoryEntry.resultStatus(): StepStatus = when {
     else -> StepStatus.FAILED
 }
 
-internal fun StepStatus.displayName() = when (this) {
-    StepStatus.SUCCESS -> "成功"
-    StepStatus.RESTRICTED -> "受限"
-    StepStatus.FAILED -> "失败"
-    StepStatus.SKIPPED -> "已跳过"
-}
-
 @Composable
 internal fun statusColor(status: StepStatus): Color {
     val colors = LocalAutoColors.current

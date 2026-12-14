@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_once">一次性 · %1$s</string>
+    <string name="ux_interval">每 %1$d 分钟</string>
+    <string name="ux_random">每日 %1$s–%2$s 随机</string>
+    <string name="ux_fixed">%1$s</string>
+
+    <string name="ux_period_cn">中国工作日</string>
+    <string name="ux_period_alt">大小周</string>
+    <string name="ux_period_daily">每天</string>
+    <string name="ux_period_workday">工作日</string>
+    <string name="ux_period_weekend">周末</string>
+    <string name="ux_period_none">未选星期</string>
+    <string name="ux_period_weekdays">周%1$s</string>
+    <string name="ux_day_mon">一</string>
+    <string name="ux_day_tue">二</string>
+    <string name="ux_day_wed">三</string>
+    <string name="ux_day_thu">四</string>
+    <string name="ux_day_fri">五</string>
+    <string name="ux_day_sat">六</string>
+    <string name="ux_day_sun">日</string>
+    <string name="ux_day_sep">、</string>
+
+    <string name="ux_act_wake">点亮屏幕</string>
+    <string name="ux_act_launch">打开 %1$s</string>
+    <string name="ux_act_wait">等待 %1$d 秒</string>
+    <string name="ux_act_volume">音量设为 %1$d%%</string>
+    <string name="ux_act_wifi_on">打开 WiFi</string>
+    <string name="ux_act_wifi_off">关闭 WiFi</string>
+    <string name="ux_act_bt_on">打开蓝牙</string>
+    <string name="ux_act_bt_off">关闭蓝牙</string>
+    <string name="ux_act_notify">通知：%1$s</string>
+    <string name="ux_act_beep">响铃 + 震动</string>
+    <string name="ux_act_open_url">打开 %1$s</string>
+    <string name="ux_act_http">HTTP %1$s %2$s</string>
+    <string name="ux_act_dnd_on">开启勿扰</string>
+    <string name="ux_act_dnd_off">关闭勿扰</string>
+    <string name="ux_act_media">媒体：%1$s</string>
+    <string name="ux_act_sms">短信：%1$s</string>
+    <string name="ux_act_dial">拨号：%1$s</string>
+    <string name="ux_unknown_app">未知App</string>
+    <string name="ux_not_configured">（未配置）</string>
+    <string name="ux_empty">（空）</string>
+</resources>

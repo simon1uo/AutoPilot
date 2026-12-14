@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vm_task_deleted">该任务已删除</string>
+    <string name="vm_task_saved">任务已保存</string>
+    <string name="vm_queued">已加入执行队列：%1$s</string>
+    <string name="vm_copy_suffix">" 副本"</string>
+    <string name="vm_task_copied">已复制任务</string>
+    <string name="vm_tasks_deleted">已删除 %1$d 个任务</string>
+    <string name="vm_tasks_restored">已恢复 %1$d 个任务</string>
+    <string name="vm_enabled">已启用</string>
+    <string name="vm_disabled">已停用</string>
+    <string name="vm_status_count">%1$s %2$d 个任务</string>
+    <string name="vm_tasks_imported">已导入 %1$d 个任务</string>
+    <string name="vm_tasks_cleared">已清空任务</string>
+    <string name="vm_history_cleared">已清空执行记录</string>
+    <string name="vm_history_clear_failed">清空执行记录失败</string>
+    <string name="vm_operation_failed">操作失败：%1$s</string>
+    <string name="vm_retry">请重试</string>
+    <string name="vm_unscheduled">，%1$d 个任务未能安排闹钟</string>
+    <string name="vm_no_schedule">无计划</string>
+</resources>

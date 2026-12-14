@@ -157,7 +157,7 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
                             scope.launch {
                                 try {
                                     val result = CoreActions.runSingleAction(ctx, Action.notify(ctx.getString(R.string.st_notification_test_body)))
-                                    vm.message(ctx.getString(R.string.st_msg_notification_result, result.status.displayName()) +
+                                    vm.message(ctx.getString(R.string.st_msg_notification_result, ctx.getString(stepStatusRes(result.status))) +
                                         if (result.detail.isNotBlank()) ctx.getString(R.string.st_msg_detail_suffix, result.detail) else "")
                                 } finally { testingNotification = false }
                             }
@@ -461,8 +461,8 @@ fun SettingsScreen(vm: TaskViewModel, onShowPrivacy: () -> Unit, onShowLicenses:
     }
     restoreTasks?.let { tasks ->
         val issues = restoreIssues ?: emptyList()
-        val appIssues = issues.filter { it.contains("未安装") }
-        val permIssues = issues.filterNot { it.contains("未安装") }
+        val appIssues = issues.filter { it.contains("未安装") || it.contains("not installed") }
+        val permIssues = issues.filterNot { it.contains("未安装") || it.contains("not installed") }
         AlertDialog(
             onDismissRequest = { restoreTasks = null; restoreIssues = null },
             title = { Text(stringResource(R.string.st_dialog_restore_title)) },
