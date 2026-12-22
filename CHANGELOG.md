@@ -5,6 +5,15 @@
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-22
+
+### Fixed
+- 任务编辑页「事件类型」有 7 个选项，SegmentedButton 等分宽度把英文标签压成一字一行；改为可换行的 FilterChip 流式排布（中文界面同样更清爽）。
+- 历史页分段控件（Records/Diagnostics、All/Success/Restricted、日志过滤）英文标签换行撑高控件；`Segments` 统一单行显示，并精简过长英文标签。
+
+### Changed
+- 英文文案精简：`Random within a window` → `Random window`、`Chinese workdays` → `CN workdays`、`Interval loop` → `Interval`、`Diagnostic logs` → `Diagnostics`、`Restricted & failed` → `Restricted`、`Warnings & errors` → `Warnings`。
+
 ## [1.0.2] - 2026-12-22
 
 ### Fixed

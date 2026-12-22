@@ -2,17 +2,17 @@
 <resources>
     <string name="hs_page_title">Logs</string>
     <string name="hs_tab_records">Records</string>
-    <string name="hs_tab_logs">Diagnostic logs</string>
+    <string name="hs_tab_logs">Diagnostics</string>
     <string name="hs_export_csv">Export CSV</string>
     <string name="hs_clear_records">Clear records</string>
     <string name="hs_refresh_logs_cd">Refresh diagnostic logs</string>
     <string name="hs_search_placeholder">Search execution records</string>
     <string name="hs_filter_all">All</string>
     <string name="hs_filter_success">Success</string>
-    <string name="hs_filter_restricted_failed">Restricted &amp; failed</string>
+    <string name="hs_filter_restricted_failed">Restricted</string>
     <string name="hs_clear_task_filter">Current task · Clear filter</string>
     <string name="hs_log_filter_all">All</string>
-    <string name="hs_log_filter_warn_error">Warnings &amp; errors</string>
+    <string name="hs_log_filter_warn_error">Warnings</string>
     <string name="hs_log_filter_error_only">Errors only</string>
     <string name="hs_export_diagnostics">Export diagnostic report</string>
 

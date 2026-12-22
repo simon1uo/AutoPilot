@@ -99,7 +99,10 @@ internal fun Segments(labels: List<String>, selected: Int, onSelect: (Int) -> Un
                     inactiveContentColor = c.textPrimary, inactiveBorderColor = c.hairline,
                 ),
                 icon = {},
-            ) { Text(label, style = MaterialTheme.typography.labelMedium) }
+            ) {
+                // 单行：英文标签较长时不允许换行撑高分段控件
+                Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+            }
         }
     }
 }

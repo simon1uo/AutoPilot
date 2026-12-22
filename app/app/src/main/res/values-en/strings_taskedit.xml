@@ -33,7 +33,7 @@
     <!-- Schedule mode -->
     <string name="te_label_schedule_mode">Schedule mode</string>
     <string name="te_mode_fixed">Fixed time</string>
-    <string name="te_mode_interval">Interval loop</string>
+    <string name="te_mode_interval">Interval</string>
     <string name="te_mode_once">One-time</string>
     <string name="te_hint_interval_minutes">Interval in minutes</string>
     <string name="te_chip_15min">15 min</string>
@@ -41,7 +41,7 @@
     <string name="te_chip_1hour">1 hour</string>
     <string name="te_once_summary">Triggers once at %1$s %2$s; automatically disabled after triggering. One-time is mutually exclusive with interval/bi-weekly.</string>
     <string name="te_seg_fixed_time">Fixed time</string>
-    <string name="te_seg_random_window">Random within a window</string>
+    <string name="te_seg_random_window">Random window</string>
     <string name="te_button_start_time">Start %1$s</string>
     <string name="te_button_end_time">End %1$s</string>
     <string name="te_random_same_warning">Start and end times cannot be the same</string>
@@ -52,7 +52,7 @@
     <string name="te_label_cycle">Recurrence</string>
     <string name="te_cycle_weekly">Weekly</string>
     <string name="te_cycle_bigsmall">Bi-weekly</string>
-    <string name="te_cycle_cn_workday">Chinese workdays</string>
+    <string name="te_cycle_cn_workday">CN workdays</string>
     <string name="te_hint_bigsmall">Big week: Mon–Sat · Small week: Mon–Fri · Sunday always off</string>
     <string name="te_label_ref_week">Reference week (this week is %1$s)</string>
     <string name="te_week_big">Big week</string>

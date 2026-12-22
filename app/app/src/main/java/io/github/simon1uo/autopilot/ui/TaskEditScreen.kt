@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -75,7 +76,7 @@ private val actionItemsSaver = listSaver<SnapshotStateList<ActionItem>, String>(
     restore = { saved -> saved.map { Json.decodeFromString<Action>(it) }.toItems() },
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TaskEditScreen(
     initial: Task,
@@ -279,9 +280,33 @@ fun TaskEditScreen(
                 if (eventTrigger) {
                     item { FieldLabel(stringResource(R.string.te_label_event_type)) }
                     item {
-                        Segments(EventType.entries.map { eventTypeLabel(it) }, EventType.entries.indexOf(eventType)) { idx ->
-                            eventType = EventType.entries[idx]
-                            validation = null
+                        // 事件类型有 7 项且英文标签较长，SegmentedButton 等分会把标签压成一字一行；
+                        // 改用可换行的 FilterChip 流式排布
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            EventType.entries.forEach { type ->
+                                val selected = type == eventType
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { eventType = type; validation = null },
+                                    label = {
+                                        Text(
+                                            eventTypeLabel(type),
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = c.accent,
+                                        selectedLabelColor = c.onAccent,
+                                        containerColor = c.card,
+                                        labelColor = c.textSecondary,
+                                    ),
+                                )
+                            }
                         }
                     }
                     if (eventType == EventType.BATTERY_LEVEL) {
