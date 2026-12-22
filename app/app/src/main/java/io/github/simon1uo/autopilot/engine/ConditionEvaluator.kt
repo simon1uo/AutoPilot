@@ -7,6 +7,7 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import android.bluetooth.BluetoothManager
 import io.github.simon1uo.autopilot.R
+import io.github.simon1uo.autopilot.data.AppLocale
 import io.github.simon1uo.autopilot.model.Condition
 import io.github.simon1uo.autopilot.model.ConditionType
 import io.github.simon1uo.autopilot.model.label
@@ -38,6 +39,8 @@ fun evaluate(
     conditions: List<Condition>,
     labelOf: (ConditionType) -> String = { it.label() },
     unmetFormat: String = "条件未满足：%1\$s",
+    unreadableCharging: String = "无法读取充电状态",
+    unreadableBattery: String = "无法读取电量",
 ): ConditionResult {
     for (c in conditions) {
         if (!c.enabled) continue
@@ -47,17 +50,17 @@ fun evaluate(
         when (c.type) {
             ConditionType.CHARGING -> {
                 ok = inputs.charging == true
-                if (inputs.charging == null) { unreadable = true; reason = "无法读取充电状态" } else reason = labelOf(c.type)
+                if (inputs.charging == null) { unreadable = true; reason = unreadableCharging } else reason = labelOf(c.type)
             }
             ConditionType.BATTERY_ABOVE -> {
                 val b = inputs.batteryPercent
                 ok = b != null && b >= c.value
-                if (b == null) { unreadable = true; reason = "无法读取电量" } else reason = "${labelOf(c.type)} ${c.value}"
+                if (b == null) { unreadable = true; reason = unreadableBattery } else reason = "${labelOf(c.type)} ${c.value}"
             }
             ConditionType.BATTERY_BELOW -> {
                 val b = inputs.batteryPercent
                 ok = b != null && b <= c.value
-                if (b == null) { unreadable = true; reason = "无法读取电量" } else reason = "${labelOf(c.type)} ${c.value}"
+                if (b == null) { unreadable = true; reason = unreadableBattery } else reason = "${labelOf(c.type)} ${c.value}"
             }
             ConditionType.WIFI_CONNECTED -> {
                 ok = inputs.wifiConnected == true
@@ -143,5 +146,10 @@ suspend fun evaluate(ctx: Context, conditions: List<Condition>): ConditionResult
             }
         )
     }
-    return evaluate(readInputs(ctx), conditions, labelOf, ctx.getString(R.string.core_condition_unmet))
+    val lctx = AppLocale.wrap(ctx)
+    return evaluate(
+        readInputs(lctx), conditions, labelOf, lctx.getString(R.string.core_condition_unmet),
+        unreadableCharging = lctx.getString(R.string.core_unreadable_charging),
+        unreadableBattery = lctx.getString(R.string.core_unreadable_battery),
+    )
 }

@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import io.github.simon1uo.autopilot.MainActivity
 import io.github.simon1uo.autopilot.R
+import io.github.simon1uo.autopilot.data.AppLocale
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.SettingsStore
 
@@ -23,7 +24,7 @@ object RuleInspector {
     private const val NOTIFY_ID = 9901
 
     /** 复用 ReliabilityAdvisor 的检查清单。 */
-    fun inspect(ctx: Context): List<ReliabilityAdvisor.CheckItem> = ReliabilityAdvisor.checklist(ctx)
+    fun inspect(ctx: Context): List<ReliabilityAdvisor.CheckItem> = ReliabilityAdvisor.checklist(AppLocale.wrap(ctx))
 
     /** 纯函数：是否需要提醒。needActionCount>0 且从未提醒或距上次提醒已满 minIntervalMs。 */
     fun shouldNotify(
@@ -40,21 +41,20 @@ object RuleInspector {
             val store = SettingsStore(ctx)
             val now = System.currentTimeMillis()
             if (shouldNotify(need, store.lastInspectAt, now)) {
-                val notifications = ctx.getSystemService(NotificationManager::class.java)
-                if (notifications.getNotificationChannel(CHANNEL_ID) == null) {
-                    notifications.createNotificationChannel(
-                        NotificationChannel(CHANNEL_ID, ctx.getString(R.string.eng_inspector_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
-                    )
-                }
+                val lctx = AppLocale.wrap(ctx)
+                val notifications = lctx.getSystemService(NotificationManager::class.java)
+                notifications.createNotificationChannel(
+                    NotificationChannel(CHANNEL_ID, lctx.getString(R.string.eng_inspector_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
+                )
                 val contentIntent = PendingIntent.getActivity(
-                    ctx, 0,
-                    Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    lctx, 0,
+                    Intent(lctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     PendingIntent.FLAG_IMMUTABLE,
                 )
-                notifications.notify(NOTIFY_ID, Notification.Builder(ctx, CHANNEL_ID)
+                notifications.notify(NOTIFY_ID, Notification.Builder(lctx, CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
-                    .setContentTitle(ctx.getString(R.string.eng_inspector_notify_title))
-                    .setContentText(ctx.getString(R.string.eng_inspector_notify_body, need))
+                    .setContentTitle(lctx.getString(R.string.eng_inspector_notify_title))
+                    .setContentText(lctx.getString(R.string.eng_inspector_notify_body, need))
                     .setContentIntent(contentIntent)
                     .setAutoCancel(true)
                     .build())

@@ -6,6 +6,8 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import fi.iki.elonen.NanoHTTPD
+import io.github.simon1uo.autopilot.R
+import io.github.simon1uo.autopilot.data.AppLocale
 import io.github.simon1uo.autopilot.data.TaskRepository
 import io.github.simon1uo.autopilot.data.SettingsStore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,7 +55,7 @@ private const val OPENAPI_JSON = """{
 }"""
 
 class HttpServerService : Service() {
-    data class State(val port: Int? = null, val error: String? = null)
+    data class State(val port: Int? = null, val errorRes: Int? = null, val errorArgs: List<String> = emptyList())
 
     companion object {
         const val TAG = "AutoPilot/HTTP"
@@ -68,7 +70,7 @@ class HttpServerService : Service() {
                 checkNotNull(ctx.startForegroundService(i))
             } catch (e: Exception) {
                 AppLogger(ctx).error(TAG, "Start failed: ${e.message}")
-                _state.value = State(port = _state.value.port, error = "无法启动前台服务")
+                _state.value = State(port = _state.value.port, errorRes = R.string.core_http_err_start)
             }
         }
         fun stop(ctx: Context) { ctx.stopService(Intent(ctx, HttpServerService::class.java)) }
@@ -95,21 +97,22 @@ class HttpServerService : Service() {
             logger.error(TAG, "HTTP server failed on port $port: ${e.message}")
             server?.stop()
             server = null
-            _state.value = State(error = "无法监听端口 $port：${e.localizedMessage ?: "启动失败"}")
+            val lctx = AppLocale.wrap(this)
+            val detail = e.localizedMessage ?: lctx.getString(R.string.core_http_err_start_failed)
+            _state.value = State(errorRes = R.string.core_http_err_bind, errorArgs = listOf(port.toString(), detail))
             stopSelf()
         }
     }
 
     private fun startForegroundCompat() {
         val channelId = "autopilot_http"
+        val lctx = AppLocale.wrap(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java)
-            if (nm.getNotificationChannel(channelId) == null) {
-                nm.createNotificationChannel(NotificationChannel(channelId, "AutoPilot HTTP", NotificationManager.IMPORTANCE_LOW))
-            }
-            val n = Notification.Builder(this, channelId)
-                .setContentTitle("AutoPilot HTTP 服务运行中")
-                .setContentText("端口 $activePort")
+            nm.createNotificationChannel(NotificationChannel(channelId, "AutoPilot HTTP", NotificationManager.IMPORTANCE_LOW))
+            val n = Notification.Builder(lctx, channelId)
+                .setContentTitle(lctx.getString(R.string.core_http_notify_title))
+                .setContentText(lctx.getString(R.string.core_http_notify_text, activePort))
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .build()
             startForeground(1001, n)
@@ -123,7 +126,7 @@ class HttpServerService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        _state.value = State(error = "HTTP 服务运行时间已达到系统上限")
+        _state.value = State(errorRes = R.string.core_http_err_timeout)
         AppLogger(this).warn(TAG, "HTTP foreground service time budget exhausted")
         stopSelf()
     }

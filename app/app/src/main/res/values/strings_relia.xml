@@ -66,4 +66,12 @@
     <string name="rag_power_saving_samsung">设置 → 电池 → 后台使用限制 → 从「休眠应用」中移除 AutoPilot（无法检测，需手动确认）</string>
     <string name="rag_power_saving_meizu">设置 → 电量管理 → 待机耗电管理 → AutoPilot → 允许后台运行（无法检测，需手动确认）</string>
     <string name="rag_power_saving_other">将电池策略设为「无限制 / 允许后台活动」，避免 Doze 清理（无法检测，需手动确认）</string>
+    <string name="perm_exact_alarm_title">精确闹钟</string>
+    <string name="perm_exact_alarm_desc">保证定时任务准时触发，不被系统延迟</string>
+    <string name="perm_notif_title">通知权限</string>
+    <string name="perm_notif_desc">任务执行提醒、HTTP 服务常驻通知</string>
+    <string name="perm_battery_title">电池优化白名单</string>
+    <string name="perm_battery_desc">避免后台任务被系统清理/休眠</string>
+    <string name="perm_overlay_title">悬浮窗权限</string>
+    <string name="perm_overlay_desc">Android 10+ 从后台唤醒并打开 App 时，悬浮窗权限可帮助系统放行启动请求</string>
 </resources>

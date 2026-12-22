@@ -2,6 +2,8 @@ package io.github.simon1uo.autopilot.engine
 
 import android.content.Context
 import android.os.BatteryManager
+import io.github.simon1uo.autopilot.R
+import io.github.simon1uo.autopilot.data.AppLocale
 import io.github.simon1uo.autopilot.model.Task
 import java.time.Instant
 import java.time.ZoneId
@@ -14,6 +16,13 @@ import java.util.Locale
  * 未知 token 原样保留。
  */
 object Template {
+    data class Labels(
+        val weekdays: List<String>,
+        val charging: String,
+        val notCharging: String,
+        val unknown: String,
+    )
+
     data class Vars(
         val timeMillis: Long,
         val batteryPercent: Int?,
@@ -21,6 +30,7 @@ object Template {
         val taskName: String,
         val zone: ZoneId = ZoneId.systemDefault(),
         val variables: Map<String, String> = emptyMap(),
+        val labels: Labels? = null,
     )
 
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
@@ -40,12 +50,12 @@ object Template {
             when (group.lowercase(Locale.ROOT)) {
                 "time" -> zdt.format(timeFormatter)
                 "date" -> zdt.format(dateFormatter)
-                "weekday" -> weekdayNames.getOrElse(zdt.dayOfWeek.value - 1) { "" }
+                "weekday" -> (vars.labels?.weekdays ?: weekdayNames.toList()).getOrElse(zdt.dayOfWeek.value - 1) { "" }
                 "battery" -> vars.batteryPercent?.let { "$it%" } ?: "?"
                 "charging" -> when (vars.charging) {
-                    true -> "充电中"
-                    false -> "未充电"
-                    null -> "未知"
+                    true -> vars.labels?.charging ?: "充电中"
+                    false -> vars.labels?.notCharging ?: "未充电"
+                    null -> vars.labels?.unknown ?: "未知"
                 }
                 "task" -> vars.taskName
                 else -> match.value // 未知 token 原样保留
@@ -54,6 +64,17 @@ object Template {
     }
 
     fun varsFrom(ctx: Context, task: Task): Vars {
+        val lctx = AppLocale.wrap(ctx)
+        val labels = Labels(
+            weekdays = listOf(
+                R.string.core_weekday_mon, R.string.core_weekday_tue, R.string.core_weekday_wed,
+                R.string.core_weekday_thu, R.string.core_weekday_fri, R.string.core_weekday_sat,
+                R.string.core_weekday_sun,
+            ).map { lctx.getString(it) },
+            charging = lctx.getString(R.string.core_tpl_charging),
+            notCharging = lctx.getString(R.string.core_tpl_not_charging),
+            unknown = lctx.getString(R.string.core_tpl_unknown),
+        )
         val battery = ctx.getSystemService(BatteryManager::class.java)
         val percent = runCatching {
             battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -65,6 +86,7 @@ object Template {
             charging = charging,
             taskName = task.name,
             variables = task.variables,
+            labels = labels,
         )
     }
 }

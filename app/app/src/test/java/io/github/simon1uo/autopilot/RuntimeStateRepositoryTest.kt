@@ -119,7 +119,7 @@ class RuntimeStateRepositoryTest {
             nowMillis = 10_000_000L,
             readiness = ready(canScheduleExact = false),
         )
-        assertTrue(leaks.single().reasons.any { it.contains("精确闹钟") })
+        assertTrue(leaks.single().reasons.contains(RuntimeStateRepository.LeakReason.EXACT_ALARM))
     }
 
     @Test
@@ -131,8 +131,8 @@ class RuntimeStateRepositoryTest {
             readiness = ready(canScheduleExact = true),
         )
         val reasons = leaks.single().reasons
-        assertTrue(reasons.any { it.contains("自启动") })
-        assertFalse(reasons.any { it.contains("精确闹钟") })
+        assertTrue(reasons.contains(RuntimeStateRepository.LeakReason.OEM_RESTRICTION))
+        assertFalse(reasons.contains(RuntimeStateRepository.LeakReason.EXACT_ALARM))
     }
 
     private fun ready(

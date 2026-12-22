@@ -13,6 +13,8 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.IBinder
+import io.github.simon1uo.autopilot.R
+import io.github.simon1uo.autopilot.data.AppLocale
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.TaskRepository
 import io.github.simon1uo.autopilot.model.EventType
@@ -43,14 +45,15 @@ class EventMonitorService : Service() {
     }
 
     private fun buildNotification(): Notification {
+        val lctx = AppLocale.wrap(this)
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "事件监听", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, lctx.getString(R.string.core_event_channel), NotificationManager.IMPORTANCE_LOW)
         )
-        return Notification.Builder(this, CHANNEL)
+        return Notification.Builder(lctx, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("事件触发监听中")
-            .setContentText("正在监听电源、Wi-Fi、屏幕等系统事件")
+            .setContentTitle(lctx.getString(R.string.core_event_notify_title))
+            .setContentText(lctx.getString(R.string.core_event_notify_text))
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .build()

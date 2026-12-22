@@ -40,8 +40,10 @@ class RuntimeStateRepository(private val filesDir: File) {
     }
     private val lock = Any()
 
-    /** 一次疑似漏跑：计划时刻 + 可能原因。 */
-    data class Leak(val taskId: Long, val scheduledFor: Long, val reasons: List<String>)
+    enum class LeakReason { EXACT_ALARM, BATTERY_OPT, DOZE, DEVICE_LOCKED, OEM_RESTRICTION }
+
+    /** 一次疑似漏跑：计划时刻 + 可能原因（由界面按当前语言渲染）。 */
+    data class Leak(val taskId: Long, val scheduledFor: Long, val reasons: List<LeakReason>)
 
     fun load(): Map<Long, TaskRuntime> = synchronized(lock) {
         try {
@@ -105,12 +107,12 @@ class RuntimeStateRepository(private val filesDir: File) {
             if (state.lastScheduledFor <= 0L) return@mapNotNull null
             if (nowMillis <= state.lastScheduledFor + toleranceMillis) return@mapNotNull null
             if (state.lastFiredAt >= state.lastScheduledFor) return@mapNotNull null
-            val reasons = mutableListOf<String>()
-            if (!readiness.canScheduleExact) reasons.add("精确闹钟未授权")
-            if (!readiness.ignoringBatteryOpt) reasons.add("电池优化白名单未开启")
-            if (readiness.isDozeMode) reasons.add("设备处于 Doze 待机")
-            if (readiness.isDeviceLocked) reasons.add("设备处于强锁屏")
-            reasons.add("自启动 / 后台运行可能被厂商限制（可在可靠性自检确认）")
+            val reasons = mutableListOf<LeakReason>()
+            if (!readiness.canScheduleExact) reasons.add(LeakReason.EXACT_ALARM)
+            if (!readiness.ignoringBatteryOpt) reasons.add(LeakReason.BATTERY_OPT)
+            if (readiness.isDozeMode) reasons.add(LeakReason.DOZE)
+            if (readiness.isDeviceLocked) reasons.add(LeakReason.DEVICE_LOCKED)
+            reasons.add(LeakReason.OEM_RESTRICTION)
             Leak(task.id, state.lastScheduledFor, reasons)
         }.sortedBy { it.scheduledFor }
     }

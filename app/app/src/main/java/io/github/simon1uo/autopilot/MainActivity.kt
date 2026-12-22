@@ -1,5 +1,6 @@
 package io.github.simon1uo.autopilot
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.simon1uo.autopilot.control.HttpServerService
+import io.github.simon1uo.autopilot.data.AppLocale
 import io.github.simon1uo.autopilot.data.SettingsStore
 import io.github.simon1uo.autopilot.data.TaskRepository
 import io.github.simon1uo.autopilot.engine.AppUpdater
@@ -30,6 +32,10 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_OPEN_HISTORY_TASK_ID = "open_history_task_id"
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -10,18 +10,20 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
+import io.github.simon1uo.autopilot.R
 
 /**
  * 权限检测与跳转引导。每项提供：是否已授予 + 打开系统授权入口的 Intent + 是否受系统版本限制。
  */
 object Permissions {
 
-    enum class Perm(val key: String, val title: String, val desc: String) {
-        EXACT_ALARM("exact_alarm", "精确闹钟", "保证定时任务准时触发，不被系统延迟"),
-        POST_NOTIF("notif", "通知权限", "任务执行提醒、HTTP 服务常驻通知"),
-        BATTERY_OPT("battery", "电池优化白名单", "避免后台任务被系统清理/休眠"),
-        OVERLAY("overlay", "悬浮窗权限", "Android 10+ 从后台唤醒并打开 App 时，悬浮窗权限可帮助系统放行启动请求"),
+    enum class Perm(val key: String, @StringRes val titleRes: Int, @StringRes val descRes: Int) {
+        EXACT_ALARM("exact_alarm", R.string.perm_exact_alarm_title, R.string.perm_exact_alarm_desc),
+        POST_NOTIF("notif", R.string.perm_notif_title, R.string.perm_notif_desc),
+        BATTERY_OPT("battery", R.string.perm_battery_title, R.string.perm_battery_desc),
+        OVERLAY("overlay", R.string.perm_overlay_title, R.string.perm_overlay_desc),
     }
 
     /** 该权限在当前系统版本是否「需要」且「可检查」 */

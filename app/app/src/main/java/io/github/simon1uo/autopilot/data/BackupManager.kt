@@ -23,6 +23,9 @@ class BackupManager(private val filesDir: File) {
 
     data class BackupEntry(val file: File, val timestamp: Long, val count: Int)
 
+    /** 恢复体检问题；isAppIssue 区分缺失 App 与缺失权限项。 */
+    data class HealthIssue(val isAppIssue: Boolean, val message: String)
+
     /** 将当前任务快照写入一份新备份，成功后滚动清理旧备份。失败返回 null。 */
     fun backup(tasks: List<Task>): File? = runCatching {
         dir.mkdirs()
@@ -81,8 +84,9 @@ class BackupManager(private val filesDir: File) {
      * 恢复前体检：目标 App 是否可能未安装 + 缺失的关键权限项。
      * 返回人类可读的问题列表，空列表表示未发现明显问题。
      */
-    fun healthCheck(ctx: Context, tasks: List<Task>): List<String> {
-        val issues = mutableListOf<String>()
+    fun healthCheck(ctx: Context, tasks: List<Task>): List<HealthIssue> {
+        val lctx = AppLocale.wrap(ctx)
+        val issues = mutableListOf<HealthIssue>()
         val pm = ctx.packageManager
         for (task in tasks) {
             for (action in task.actions) {
@@ -97,18 +101,18 @@ class BackupManager(private val filesDir: File) {
                         ) != null
                 }.getOrDefault(false)
                 if (!installed) {
-                    issues.add(ctx.getString(R.string.eng_health_app_not_installed, task.name, pkg))
+                    issues.add(HealthIssue(true, lctx.getString(R.string.eng_health_app_not_installed, task.name, pkg)))
                 }
             }
         }
-        val readiness = Permissions.readUnattendedReadiness(ctx)
-        if (!readiness.canScheduleExact) issues.add(ctx.getString(R.string.eng_health_exact_alarm_not_granted))
-        if (!readiness.ignoringBatteryOpt) issues.add(ctx.getString(R.string.eng_health_battery_opt_not_whitelisted))
-        if (!readiness.canPostNotifications) issues.add(ctx.getString(R.string.eng_health_notifications_not_granted))
+        val readiness = Permissions.readUnattendedReadiness(lctx)
+        if (!readiness.canScheduleExact) issues.add(HealthIssue(false, lctx.getString(R.string.eng_health_exact_alarm_not_granted)))
+        if (!readiness.ignoringBatteryOpt) issues.add(HealthIssue(false, lctx.getString(R.string.eng_health_battery_opt_not_whitelisted)))
+        if (!readiness.canPostNotifications) issues.add(HealthIssue(false, lctx.getString(R.string.eng_health_notifications_not_granted)))
         val now = System.currentTimeMillis()
         for (task in tasks) {
             if (task.onceAt > 0 && task.onceAt < now) {
-                issues.add(ctx.getString(R.string.eng_health_once_task_expired, task.name))
+                issues.add(HealthIssue(true, lctx.getString(R.string.eng_health_once_task_expired, task.name)))
             }
         }
         return issues

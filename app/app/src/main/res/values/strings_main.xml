@@ -9,4 +9,9 @@
     <string name="mn_update_now">立即更新</string>
     <string name="mn_go_download">前往下载</string>
     <string name="mn_later">以后再说</string>
+    <string name="tl_leak_reason_exact_alarm">精确闹钟未授权</string>
+    <string name="tl_leak_reason_battery_opt">电池优化白名单未开启</string>
+    <string name="tl_leak_reason_doze">设备处于 Doze 待机</string>
+    <string name="tl_leak_reason_locked">设备处于强锁屏</string>
+    <string name="tl_leak_reason_oem">自启动 / 后台运行可能被厂商限制（可在可靠性自检确认）</string>
 </resources>

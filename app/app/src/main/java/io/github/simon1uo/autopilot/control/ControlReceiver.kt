@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import io.github.simon1uo.autopilot.R
+import io.github.simon1uo.autopilot.data.AppLocale
 import io.github.simon1uo.autopilot.data.TaskRepository
 import io.github.simon1uo.autopilot.engine.TaskRunnerService
 import io.github.simon1uo.autopilot.data.AppLogger
@@ -45,7 +47,7 @@ class ControlReceiver : BroadcastReceiver() {
                     val acts = mutableListOf<Action>(Action.wake())
                     if (pkg.isNotBlank()) acts.add(Action.launch(pkg, intent.getStringExtra("activity") ?: "", label))
                     val t = Task(
-                        name = intent.getStringExtra("name") ?: "ADB任务",
+                        name = intent.getStringExtra("name") ?: AppLocale.wrap(ctx).getString(R.string.core_default_adb_task),
                         hour = intent.getIntExtra("hour", 7),
                         minute = intent.getIntExtra("minute", 0),
                         intervalMinutes = intent.getIntExtra("interval", 0),

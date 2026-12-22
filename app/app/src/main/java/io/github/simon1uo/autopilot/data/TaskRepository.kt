@@ -1,6 +1,7 @@
 package io.github.simon1uo.autopilot.data
 
 import android.content.Context
+import io.github.simon1uo.autopilot.R
 import io.github.simon1uo.autopilot.model.Action
 import io.github.simon1uo.autopilot.model.Task
 import kotlinx.serialization.encodeToString
@@ -21,8 +22,8 @@ import java.util.Date
 import java.util.Locale
 
 /** 极简 JSON 文件持久化，含 v1->v2 自动迁移。 */
-class TaskRepository(private val filesDir: File) {
-    constructor(ctx: Context) : this(ctx.filesDir)
+class TaskRepository(private val filesDir: File, private val defaultTaskName: String = "新任务") {
+    constructor(ctx: Context) : this(ctx.filesDir, AppLocale.wrap(ctx).getString(R.string.tl_new_task_default))
 
     private val file = File(filesDir, "tasks.json")
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
@@ -98,7 +99,7 @@ class TaskRepository(private val filesDir: File) {
                 // v1 -> v2 迁移
                 changed = true
                 val id = obj["id"]?.jsonPrimitive?.let { runCatching { it.toString().toLong() }.getOrNull() } ?: System.currentTimeMillis()
-                val name = obj["name"]?.jsonPrimitive?.content ?: "新任务"
+                val name = obj["name"]?.jsonPrimitive?.content ?: defaultTaskName
                 val enabled = obj["enabled"]?.jsonPrimitive?.boolean ?: true
                 val hour = obj["hour"]?.jsonPrimitive?.int ?: 7
                 val minute = obj["minute"]?.jsonPrimitive?.int ?: 0

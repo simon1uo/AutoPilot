@@ -86,6 +86,21 @@ class TemplateTest {
     }
 
     @Test
+    fun localizedLabelsOverrideDefaultChinese() {
+        val v = vars(charging = true).copy(
+            labels = Template.Labels(
+                weekdays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+                charging = "Charging",
+                notCharging = "Not charging",
+                unknown = "Unknown",
+            ),
+        )
+        assertEquals("Mon", Template.render("{weekday}", v))
+        assertEquals("Charging", Template.render("{charging}", v))
+        assertEquals("Unknown", Template.render("{charging}", v.copy(charging = null)))
+    }
+
+    @Test
     fun emptyStringStaysEmpty() {
         assertEquals("", Template.render("", vars()))
     }

@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import io.github.simon1uo.autopilot.R
+import io.github.simon1uo.autopilot.data.AppLocale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -27,7 +29,8 @@ object AppUpdater {
         expectedSha256: String? = null,
         onProgress: (Int) -> Unit = {},
     ): File = withContext(Dispatchers.IO) {
-        require(url.isNotBlank()) { "下载地址为空" }
+        val lctx = AppLocale.wrap(ctx)
+        require(url.isNotBlank()) { lctx.getString(R.string.core_updater_empty_url) }
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         val out = File(dir, "update.apk")
         if (out.exists()) out.delete()
@@ -63,13 +66,13 @@ object AppUpdater {
 
         if (out.length() == 0L) {
             out.delete()
-            throw IllegalStateException("下载失败：文件为空")
+            throw IllegalStateException(lctx.getString(R.string.core_updater_empty_file))
         }
         if (!expectedSha256.isNullOrBlank()) {
             val actual = sha256(out)
             if (!actual.equals(expectedSha256, ignoreCase = true)) {
                 out.delete()
-                throw IllegalStateException("APK 校验失败（SHA-256 不匹配）")
+                throw IllegalStateException(lctx.getString(R.string.core_updater_checksum))
             }
         }
         out

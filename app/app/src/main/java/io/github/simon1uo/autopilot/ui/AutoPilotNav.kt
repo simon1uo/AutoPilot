@@ -24,7 +24,11 @@ import io.github.simon1uo.autopilot.ui.theme.LocalAutoColors
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-private enum class Screen { TASKS, HISTORY, SETTINGS, EDIT, PRIVACY, LICENSES }
+private enum class Screen {
+    TASKS, HISTORY, SETTINGS, EDIT, PRIVACY, LICENSES,
+    SETTINGS_GENERAL, SETTINGS_RELIABILITY, SETTINGS_NOTIFICATIONS,
+    SETTINGS_AUTOMATION, SETTINGS_DATA, SETTINGS_ABOUT,
+}
 
 @Composable
 fun AutoPilotNav(vm: TaskViewModel = viewModel(), initialHistoryTaskId: Long? = null) {
@@ -58,7 +62,9 @@ fun AutoPilotNav(vm: TaskViewModel = viewModel(), initialHistoryTaskId: Long? = 
 
     BackHandler(enabled = screen != Screen.TASKS && screen != Screen.EDIT) {
         screen = when (screen) {
-            Screen.PRIVACY, Screen.LICENSES -> Screen.SETTINGS
+            Screen.PRIVACY, Screen.LICENSES -> Screen.SETTINGS_ABOUT
+            Screen.SETTINGS_GENERAL, Screen.SETTINGS_RELIABILITY, Screen.SETTINGS_NOTIFICATIONS,
+            Screen.SETTINGS_AUTOMATION, Screen.SETTINGS_DATA, Screen.SETTINGS_ABOUT -> Screen.SETTINGS
             else -> Screen.TASKS
         }
     }
@@ -114,12 +120,29 @@ fun AutoPilotNav(vm: TaskViewModel = viewModel(), initialHistoryTaskId: Long? = 
                         )
                     }
                     Screen.HISTORY -> HistoryScreen(vm, taskFilter, filterRequest) { taskFilter = null }
-                    Screen.SETTINGS -> SettingsScreen(vm,
+                    Screen.SETTINGS -> SettingsHomeScreen { route ->
+                        screen = when (route) {
+                            SettingsRoute.GENERAL -> Screen.SETTINGS_GENERAL
+                            SettingsRoute.RELIABILITY -> Screen.SETTINGS_RELIABILITY
+                            SettingsRoute.NOTIFICATIONS -> Screen.SETTINGS_NOTIFICATIONS
+                            SettingsRoute.AUTOMATION -> Screen.SETTINGS_AUTOMATION
+                            SettingsRoute.DATA -> Screen.SETTINGS_DATA
+                            SettingsRoute.ABOUT -> Screen.SETTINGS_ABOUT
+                        }
+                    }
+                    Screen.SETTINGS_GENERAL -> GeneralSettingsScreen { screen = Screen.SETTINGS }
+                    Screen.SETTINGS_RELIABILITY -> ReliabilitySettingsScreen(vm) { screen = Screen.SETTINGS }
+                    Screen.SETTINGS_NOTIFICATIONS -> NotificationsSettingsScreen(vm) { screen = Screen.SETTINGS }
+                    Screen.SETTINGS_AUTOMATION -> AutomationSettingsScreen(vm) { screen = Screen.SETTINGS }
+                    Screen.SETTINGS_DATA -> DataSettingsScreen(vm) { screen = Screen.SETTINGS }
+                    Screen.SETTINGS_ABOUT -> AboutSettingsScreen(
+                        vm,
+                        onBack = { screen = Screen.SETTINGS },
                         onShowPrivacy = { screen = Screen.PRIVACY },
                         onShowLicenses = { screen = Screen.LICENSES },
                     )
-                    Screen.PRIVACY -> TextDocScreen(stringResource(R.string.doc_privacy_title), stringResource(R.string.doc_privacy_body)) { screen = Screen.SETTINGS }
-                    Screen.LICENSES -> TextDocScreen(stringResource(R.string.doc_licenses_title), stringResource(R.string.doc_licenses_body)) { screen = Screen.SETTINGS }
+                    Screen.PRIVACY -> TextDocScreen(stringResource(R.string.doc_privacy_title), stringResource(R.string.doc_privacy_body)) { screen = Screen.SETTINGS_ABOUT }
+                    Screen.LICENSES -> TextDocScreen(stringResource(R.string.doc_licenses_title), stringResource(R.string.doc_licenses_body)) { screen = Screen.SETTINGS_ABOUT }
                 }
             }
         }

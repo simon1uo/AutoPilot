@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.simon1uo.autopilot.R
+import io.github.simon1uo.autopilot.data.AppLocale
 import io.github.simon1uo.autopilot.data.HistoryRepository
 import io.github.simon1uo.autopilot.data.RuntimeStateRepository
 import io.github.simon1uo.autopilot.data.TaskRepository
@@ -46,8 +47,8 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
     val messages = feedback.receiveAsFlow()
 
     private fun s(id: Int, vararg a: Any): String {
-        val app = getApplication<Application>()
-        return if (a.isEmpty()) app.getString(id) else app.getString(id, *a)
+        val ctx = AppLocale.wrap(getApplication())
+        return if (a.isEmpty()) ctx.getString(id) else ctx.getString(id, *a)
     }
 
     init {

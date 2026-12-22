@@ -211,7 +211,8 @@ fun TaskEditScreen(
 
     /** 添加动作：需要配置的类型自动弹出配置框；无需配置的直接加 */
     fun addAction(type: ActionType) {
-        val item = ActionItem(nextUid(), defaultAction(type))
+        val action = if (type == ActionType.NOTIFY) Action.notify(ctx.getString(R.string.core_default_notify_message)) else defaultAction(type)
+        val item = ActionItem(nextUid(), action)
         items.add(item)
         if (type.needsConfig) editingUid = item.uid
     }
@@ -786,7 +787,7 @@ fun TaskEditScreen(
                     logs.forEachIndexed { i, step ->
                         val stepDetail = step.displayDetail(ctx)
                         Text(
-                            stringResource(R.string.te_trial_step_line, i + 1, step.label, stepStatusLabel(step.status)) +
+                            stringResource(R.string.te_trial_step_line, i + 1, actionLabel(step.type), stepStatusLabel(step.status)) +
                                 if (stepDetail.isNotBlank()) " $stepDetail" else "",
                             color = statusColor(step.status),
                             style = MaterialTheme.typography.bodySmall,

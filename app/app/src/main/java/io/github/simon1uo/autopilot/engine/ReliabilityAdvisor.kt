@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import io.github.simon1uo.autopilot.R
+import io.github.simon1uo.autopilot.data.AppLocale
 
 /**
  * 可靠性自检 + OEM 防杀向导（v0.8.0）。
@@ -50,6 +51,7 @@ object ReliabilityAdvisor {
      * 未知机型给通用指引。
      */
     fun checklist(ctx: Context): List<CheckItem> {
+        val lctx = AppLocale.wrap(ctx)
         val brand = detectBrand()
         val items = mutableListOf<CheckItem>()
 
@@ -58,55 +60,55 @@ object ReliabilityAdvisor {
             val ok = Permissions.isGranted(ctx, Permissions.Perm.EXACT_ALARM)
             items += CheckItem(
                 key = "exact_alarm",
-                title = ctx.getString(R.string.rag_title_exact_alarm),
+                title = lctx.getString(R.string.rag_title_exact_alarm),
                 status = if (ok) Status.OK else Status.NEED_ACTION,
-                desc = if (ok) ctx.getString(R.string.rag_desc_exact_alarm_ok) else ctx.getString(R.string.rag_desc_exact_alarm_no),
+                desc = if (ok) lctx.getString(R.string.rag_desc_exact_alarm_ok) else lctx.getString(R.string.rag_desc_exact_alarm_no),
             )
         }
 
         val batteryOk = Permissions.isGranted(ctx, Permissions.Perm.BATTERY_OPT)
         items += CheckItem(
             key = "battery",
-            title = ctx.getString(R.string.rag_title_battery),
+            title = lctx.getString(R.string.rag_title_battery),
             status = if (batteryOk) Status.OK else Status.NEED_ACTION,
-            desc = if (batteryOk) ctx.getString(R.string.rag_desc_battery_ok) else ctx.getString(R.string.rag_desc_battery_no),
+            desc = if (batteryOk) lctx.getString(R.string.rag_desc_battery_ok) else lctx.getString(R.string.rag_desc_battery_no),
         )
 
         if (Permissions.isRelevant(ctx, Permissions.Perm.POST_NOTIF)) {
             val ok = Permissions.isGranted(ctx, Permissions.Perm.POST_NOTIF)
             items += CheckItem(
                 key = "notif",
-                title = ctx.getString(R.string.rag_title_notif),
+                title = lctx.getString(R.string.rag_title_notif),
                 status = if (ok) Status.OK else Status.NEED_ACTION,
-                desc = if (ok) ctx.getString(R.string.rag_desc_notif_ok) else ctx.getString(R.string.rag_desc_notif_no),
+                desc = if (ok) lctx.getString(R.string.rag_desc_notif_ok) else lctx.getString(R.string.rag_desc_notif_no),
             )
         }
 
-        notificationChannelState(ctx)?.let { (status, desc) ->
-            items += CheckItem("notif_channel", ctx.getString(R.string.rag_title_notif_channel), status, desc)
+        notificationChannelState(lctx)?.let { (status, desc) ->
+            items += CheckItem("notif_channel", lctx.getString(R.string.rag_title_notif_channel), status, desc)
         }
 
         val overlayOk = Permissions.isGranted(ctx, Permissions.Perm.OVERLAY)
         items += CheckItem(
             key = "overlay",
-            title = ctx.getString(R.string.rag_title_overlay),
+            title = lctx.getString(R.string.rag_title_overlay),
             status = if (overlayOk) Status.OK else Status.NEED_ACTION,
-            desc = if (overlayOk) ctx.getString(R.string.rag_desc_overlay_ok) else ctx.getString(R.string.rag_desc_overlay_no),
+            desc = if (overlayOk) lctx.getString(R.string.rag_desc_overlay_ok) else lctx.getString(R.string.rag_desc_overlay_no),
         )
 
         // —— 厂商私有项：无法检测，统一 UNKNOWN + 引导 ——
-        items += CheckItem("autostart", ctx.getString(R.string.rag_title_autostart), Status.UNKNOWN, autostartPath(ctx, brand))
+        items += CheckItem("autostart", lctx.getString(R.string.rag_title_autostart), Status.UNKNOWN, autostartPath(lctx, brand))
         when (brand) {
             OemBrand.XIAOMI -> {
-                items += CheckItem("background_popup", ctx.getString(R.string.rag_title_background_popup), Status.UNKNOWN, backgroundPopupPath(ctx))
-                items += CheckItem("persistent_notif", ctx.getString(R.string.rag_title_persistent_notif), Status.UNKNOWN, persistentNotifPath(ctx))
-                items += CheckItem("associate_start", ctx.getString(R.string.rag_title_associate_start), Status.UNKNOWN, associateStartPath(ctx, brand))
+                items += CheckItem("background_popup", lctx.getString(R.string.rag_title_background_popup), Status.UNKNOWN, backgroundPopupPath(lctx))
+                items += CheckItem("persistent_notif", lctx.getString(R.string.rag_title_persistent_notif), Status.UNKNOWN, persistentNotifPath(lctx))
+                items += CheckItem("associate_start", lctx.getString(R.string.rag_title_associate_start), Status.UNKNOWN, associateStartPath(lctx, brand))
             }
             OemBrand.HUAWEI, OemBrand.HONOR, OemBrand.OPPO, OemBrand.VIVO ->
-                items += CheckItem("associate_start", ctx.getString(R.string.rag_title_associate_start), Status.UNKNOWN, associateStartPath(ctx, brand))
+                items += CheckItem("associate_start", lctx.getString(R.string.rag_title_associate_start), Status.UNKNOWN, associateStartPath(lctx, brand))
             else -> Unit // 三星/魅族/未知机型：自启动 + 省电策略即可
         }
-        items += CheckItem("power_saving", ctx.getString(R.string.rag_title_power_saving), Status.UNKNOWN, powerSavingPath(ctx, brand))
+        items += CheckItem("power_saving", lctx.getString(R.string.rag_title_power_saving), Status.UNKNOWN, powerSavingPath(lctx, brand))
 
         return items
     }

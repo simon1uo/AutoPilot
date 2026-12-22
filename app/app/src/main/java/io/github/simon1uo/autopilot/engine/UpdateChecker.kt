@@ -12,6 +12,8 @@ import java.net.URL
  * 回退策略：releases/latest 的 302 重定向拿 tag（仅用于版本比较）。
  */
 object UpdateChecker {
+    enum class Error { NETWORK, RATE_LIMIT }
+
     private const val OWNER_REPO = "simon1uo/AutoPilot"
     private const val LATEST_URL = "https://github.com/$OWNER_REPO/releases/latest"
     private const val API = "https://api.github.com/repos/$OWNER_REPO/releases/latest"
@@ -24,7 +26,7 @@ object UpdateChecker {
         val apkUrl: String = "",
         val apkSha256: String? = null,
         val releaseNotes: String = "",
-        val error: String? = null,
+        val error: Error? = null,
     )
 
     suspend fun check(): Result = withContext(Dispatchers.IO) {
@@ -39,7 +41,7 @@ object UpdateChecker {
                 return@withContext Result(hasUpdate, current, tag, "https://github.com/$OWNER_REPO/releases/tag/v$tag")
             }
         } catch (_: Exception) { }
-        Result(false, current, current, "", error = "网络错误，请稍后再试")
+        Result(false, current, current, "", error = Error.NETWORK)
     }
 
     private fun viaApi(current: String): Result? {
@@ -51,7 +53,7 @@ object UpdateChecker {
         val code = conn.responseCode
         if (code != 200) {
             conn.disconnect()
-            return if (code == 403) Result(false, current, current, "", error = "GitHub 接口限流，稍后再试") else null
+            return if (code == 403) Result(false, current, current, "", error = Error.RATE_LIMIT) else null
         }
         val body = conn.inputStream.bufferedReader().use { it.readText() }
         conn.disconnect()

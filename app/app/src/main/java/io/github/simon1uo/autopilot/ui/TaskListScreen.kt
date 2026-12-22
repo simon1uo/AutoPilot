@@ -296,7 +296,7 @@ fun TaskListScreen(
                     val newTaskDefaultName = stringResource(R.string.tl_new_task_default)
                     val templates = listOf(
                         Triple(stringResource(R.string.tl_tpl_wake_title), stringResource(R.string.tl_tpl_wake_desc), listOf(Action.wake(), Action.launch(""))),
-                        Triple(stringResource(R.string.tl_tpl_volume_title), stringResource(R.string.tl_tpl_volume_desc), listOf(Action.volume(), Action.notify())),
+                        Triple(stringResource(R.string.tl_tpl_volume_title), stringResource(R.string.tl_tpl_volume_desc), listOf(Action.volume(), Action.notify(stringResource(R.string.core_default_notify_message)))),
                         Triple(stringResource(R.string.tl_tpl_dnd_title), stringResource(R.string.tl_tpl_dnd_desc), listOf(Action.dnd(true), Action.volume(20))),
                         Triple(stringResource(R.string.tl_tpl_wifi_title), stringResource(R.string.tl_tpl_wifi_desc), listOf(Action.notify(stringResource(R.string.tl_tpl_wifi_msg)))),
                         Triple(stringResource(R.string.tl_tpl_alarm_title), stringResource(R.string.tl_tpl_alarm_desc), listOf(Action.wake(), Action.launch(""))),
@@ -328,7 +328,7 @@ fun TaskListScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.tl_leak_reasons))
                     leak.reasons.forEach { reason ->
-                        Text("· " + reason, style = MaterialTheme.typography.bodySmall)
+                        Text("· " + leakReasonText(ctx, reason), style = MaterialTheme.typography.bodySmall)
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -342,6 +342,16 @@ fun TaskListScreen(
         )
     }
 }
+
+private fun leakReasonText(ctx: android.content.Context, reason: RuntimeStateRepository.LeakReason): String = ctx.getString(
+    when (reason) {
+        RuntimeStateRepository.LeakReason.EXACT_ALARM -> R.string.tl_leak_reason_exact_alarm
+        RuntimeStateRepository.LeakReason.BATTERY_OPT -> R.string.tl_leak_reason_battery_opt
+        RuntimeStateRepository.LeakReason.DOZE -> R.string.tl_leak_reason_doze
+        RuntimeStateRepository.LeakReason.DEVICE_LOCKED -> R.string.tl_leak_reason_locked
+        RuntimeStateRepository.LeakReason.OEM_RESTRICTION -> R.string.tl_leak_reason_oem
+    }
+)
 
 /** 紧凑胶囊搜索框：小号字、约 44dp 高 */
 @Composable

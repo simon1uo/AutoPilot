@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import io.github.simon1uo.autopilot.R
+import io.github.simon1uo.autopilot.data.AppLocale
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.RuntimeStateRepository
 import io.github.simon1uo.autopilot.data.TaskRepository
@@ -36,7 +37,7 @@ class TaskRunnerService : Service() {
         }
         try {
             if (foreground !== this) {
-                startForeground(NOTIFICATION_ID, notification("AutoPilot", getString(R.string.core_runner_waiting)))
+                startForeground(NOTIFICATION_ID, notification("AutoPilot", AppLocale.wrap(this).getString(R.string.core_runner_waiting)))
                 foreground = this
             }
         } catch (e: RuntimeException) {
@@ -59,10 +60,11 @@ class TaskRunnerService : Service() {
     }
 
     private fun notification(title: String, message: String): Notification {
+        val lctx = AppLocale.wrap(this)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "任务执行进度", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, lctx.getString(R.string.core_runner_channel), NotificationManager.IMPORTANCE_LOW)
         )
-        return Notification.Builder(this, CHANNEL)
+        return Notification.Builder(lctx, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title)
             .setContentText(message)
@@ -151,9 +153,10 @@ class TaskRunnerService : Service() {
                     return
                 }
                 _runningTaskId.value = task.id
-                foreground?.progress(task.name, ctx.getString(R.string.core_runner_preparing))
+                val lctx = AppLocale.wrap(ctx)
+                foreground?.progress(task.name, lctx.getString(R.string.core_runner_preparing))
                 val entry = CoreActions.runTask(ctx, task, request.source, request.scheduledAt) { index, total, label ->
-                    foreground?.progress(task.name, ctx.getString(R.string.core_runner_progress, index, total, label))
+                    foreground?.progress(task.name, lctx.getString(R.string.core_runner_progress, index, total, label))
                 }
                 runCatching {
                     RuntimeStateRepository(ctx).recordOutcome(

@@ -45,7 +45,7 @@ data class Action(
         fun volume(p: Int = 50) = Action(type = ActionType.SET_VOLUME, volumePercent = p)
         fun wifi(on: Boolean = true) = Action(type = ActionType.TOGGLE_WIFI, turnOn = on)
         fun bluetooth(on: Boolean = true) = Action(type = ActionType.TOGGLE_BLUETOOTH, turnOn = on)
-        fun notify(msg: String = "AutoPilot 任务已执行") = Action(type = ActionType.NOTIFY, message = msg)
+        fun notify(msg: String = "") = Action(type = ActionType.NOTIFY, message = msg)
         fun beep() = Action(type = ActionType.BEEP_VIBRATE)
         fun openUrl(u: String) = Action(type = ActionType.OPEN_URL, url = u)
         fun http(url: String, method: String = "GET", headers: String = "", body: String = "") =

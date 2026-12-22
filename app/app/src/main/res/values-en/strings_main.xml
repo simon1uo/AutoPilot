@@ -9,4 +9,9 @@
     <string name="mn_update_now">Update now</string>
     <string name="mn_go_download">Go to download</string>
     <string name="mn_later">Later</string>
+    <string name="tl_leak_reason_exact_alarm">Exact alarm not granted</string>
+    <string name="tl_leak_reason_battery_opt">Battery optimization whitelist not enabled</string>
+    <string name="tl_leak_reason_doze">Device is in Doze mode</string>
+    <string name="tl_leak_reason_locked">Device is under a strong lock screen</string>
+    <string name="tl_leak_reason_oem">Autostart / background activity may be restricted by the vendor (check in Reliability self-check)</string>
 </resources>

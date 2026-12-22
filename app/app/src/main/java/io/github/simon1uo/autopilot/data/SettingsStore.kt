@@ -18,6 +18,11 @@ class SettingsStore(ctx: Context) {
         get() = sp.getBoolean("event_monitor_enabled", true)
         set(v) = sp.edit().putBoolean("event_monitor_enabled", v).apply()
 
+    /** 应用内语言：system / zh / en —— 见 AppLocale */
+    var languageMode: String
+        get() = sp.getString("language_mode", "system") ?: "system"
+        set(v) = sp.edit().putString("language_mode", v).apply()
+
     var newTaskEnabledByDefault: Boolean
         get() = sp.getBoolean("new_task_enabled", true)
         set(v) = sp.edit().putBoolean("new_task_enabled", v).apply()

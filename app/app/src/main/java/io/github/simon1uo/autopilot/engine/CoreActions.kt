@@ -21,6 +21,7 @@ import android.os.Vibrator
 import android.view.KeyEvent
 import io.github.simon1uo.autopilot.MainActivity
 import io.github.simon1uo.autopilot.R
+import io.github.simon1uo.autopilot.data.AppLocale
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.HistoryRepository
 import io.github.simon1uo.autopilot.data.SettingsStore
@@ -58,6 +59,7 @@ object CoreActions {
     ): HistoryEntry = executionLock.withLock {
         val startedAt = System.currentTimeMillis()
         val startedElapsed = SystemClock.elapsedRealtime()
+        val lctx = AppLocale.wrap(ctx)
         val logger = AppLogger(ctx)
         val power = ctx.getSystemService(PowerManager::class.java)
         val screenOnBefore = power.isInteractive
@@ -70,9 +72,9 @@ object CoreActions {
 
         // 前置条件：全部启用条件均满足才执行后续动作。
         if (task.conditions.any { it.enabled }) {
-            val cond = evaluate(ctx, task.conditions)
+            val cond = evaluate(lctx, task.conditions)
             if (!cond.passed) {
-                val reason = cond.failedReason ?: "条件未满足"
+                val reason = cond.failedReason ?: lctx.getString(R.string.core_condition_unmet_generic)
                 val messageText = cond.failedType?.let { t ->
                     HistoryText(
                         "condition_unmet",
@@ -82,7 +84,7 @@ object CoreActions {
                 val entry = HistoryEntry(
                     taskId = task.id, taskName = task.name, timestamp = startedAt,
                     success = false, message = reason, messageText = messageText,
-                    stepLog = listOf("条件: SKIPPED " + reason),
+                    stepLog = listOf(lctx.getString(R.string.core_step_log_condition_skipped, reason)),
                     triggerSource = triggerSource, scheduledAt = scheduledAt,
                     startedAt = startedAt, finishedAt = System.currentTimeMillis(),
                     durationMs = SystemClock.elapsedRealtime() - startedElapsed,
@@ -96,19 +98,19 @@ object CoreActions {
         }
 
         for ((index, action) in task.actions.withIndex()) {
-            onProgress(index + 1, task.actions.size, action.type.label)
+            onProgress(index + 1, task.actions.size, localizedActionLabel(lctx, action.type))
             val stepStart = SystemClock.elapsedRealtime()
             var attempts = 0
             val result = when {
-                aborted -> ActionResult(StepStatus.SKIPPED, ctx.getString(R.string.core_aborted_previous_step), detailText = historyTextOf(ctx, R.string.core_aborted_previous_step))
-                !action.enabled -> ActionResult(StepStatus.SKIPPED, ctx.getString(R.string.core_step_disabled), detailText = historyTextOf(ctx, R.string.core_step_disabled))
+                aborted -> ActionResult(StepStatus.SKIPPED, lctx.getString(R.string.core_aborted_previous_step), detailText = historyTextOf(lctx, R.string.core_aborted_previous_step))
+                !action.enabled -> ActionResult(StepStatus.SKIPPED, lctx.getString(R.string.core_step_disabled), detailText = historyTextOf(lctx, R.string.core_step_disabled))
                 else -> {
                     val maxAttempts = if (action.type == ActionType.LAUNCH_APP)
                         1 + task.retryCount.coerceIn(0, 3) else 1
                     var outcome: ActionResult
                     do {
                         attempts++
-                        outcome = executeSafely(ctx, action, task.wakeHoldSeconds, task, runtimeVars)
+                        outcome = executeSafely(lctx, action, task.wakeHoldSeconds, task, runtimeVars)
                         if (!outcome.retryable || attempts == maxAttempts) break
                         logger.warn(TAG, "Retry taskId=${task.id} step=$index attempt=$attempts: ${outcome.detail}")
                         delay(1_000)
@@ -117,7 +119,7 @@ object CoreActions {
                 }
             }
             if (result.status == StepStatus.FAILED && !task.continueOnError) aborted = true
-            val step = StepLogEntry(index, action.type, action.type.label, action.summary(),
+            val step = StepLogEntry(index, action.type, localizedActionLabel(lctx, action.type), localizedActionSummary(lctx, action),
                 result.status, SystemClock.elapsedRealtime() - stepStart, attempts, result.detail, result.detailText)
             steps.add(step)
             val message = "taskId=${task.id} step=$index type=${step.type} status=${step.status} " +
@@ -135,7 +137,7 @@ object CoreActions {
         val messageText = if (success)
             HistoryText("core_success", listOf(steps.count { it.status == StepStatus.SUCCESS }.toString()))
         else HistoryText("core_summary_fail", listOf(failures.toString(), warnings.toString()))
-        val message = renderHistoryText(ctx, messageText)
+        val message = renderHistoryText(lctx, messageText)
         val entry = HistoryEntry(
             taskId = task.id, taskName = task.name, timestamp = startedAt,
             success = success, message = "", messageText = messageText,
@@ -168,7 +170,7 @@ object CoreActions {
         }
         val settings = SettingsStore(ctx)
         if (settings.notifyOnTaskRun) {
-            runCatching { notify(ctx, Template.render(ctx.getString(R.string.core_task_done, task.name, message), Template.varsFrom(ctx, task).copy(variables = runtimeVars)), runNotification = true, sound = settings.notifySound, taskId = task.id) }
+            runCatching { notify(lctx, Template.render(lctx.getString(R.string.core_task_done, task.name, message), Template.varsFrom(lctx, task).copy(variables = runtimeVars)), runNotification = true, sound = settings.notifySound, taskId = task.id) }
                 .onFailure { logger.warn(TAG, "Task completion notification failed: ${it.message}") }
         }
         entry
@@ -177,9 +179,10 @@ object CoreActions {
     suspend fun runSingleAction(ctx: Context, action: Action, wakeHoldSeconds: Int = 10): StepLogEntry =
         executionLock.withLock {
             val startedAt = SystemClock.elapsedRealtime()
-            val result = if (action.enabled) executeSafely(ctx, action, wakeHoldSeconds)
-                else ActionResult(StepStatus.SKIPPED, ctx.getString(R.string.core_step_disabled), detailText = historyTextOf(ctx, R.string.core_step_disabled))
-            StepLogEntry(0, action.type, action.type.label, action.summary(), result.status,
+            val lctx = AppLocale.wrap(ctx)
+            val result = if (action.enabled) executeSafely(lctx, action, wakeHoldSeconds)
+                else ActionResult(StepStatus.SKIPPED, lctx.getString(R.string.core_step_disabled), detailText = historyTextOf(lctx, R.string.core_step_disabled))
+            StepLogEntry(0, action.type, localizedActionLabel(lctx, action.type), localizedActionSummary(lctx, action), result.status,
                 SystemClock.elapsedRealtime() - startedAt, if (action.enabled) 1 else 0, result.detail, result.detailText)
         }
 
@@ -212,7 +215,8 @@ object CoreActions {
                     notifications.getNotificationChannel("autopilot_task")?.importance == NotificationManager.IMPORTANCE_NONE
                 )
                     return ActionResult(StepStatus.RESTRICTED, ctx.getString(R.string.core_notifications_disabled), detailText = historyTextOf(ctx, R.string.core_notifications_disabled))
-                notify(ctx, Template.render(action.message, Template.varsFrom(ctx, task ?: Task(name = "")).copy(variables = vars)), taskId = task?.id)
+                val msg = action.message.ifBlank { ctx.getString(R.string.core_default_notify_message) }
+                notify(ctx, Template.render(msg, Template.varsFrom(ctx, task ?: Task(name = "")).copy(variables = vars)), taskId = task?.id)
             }
             ActionType.BEEP_VIBRATE -> {
                 @Suppress("DEPRECATION")
@@ -386,22 +390,24 @@ object CoreActions {
     }
 
     private fun notify(ctx: Context, message: String, runNotification: Boolean = false, sound: Boolean = true, taskId: Long? = null) {
-        val notifications = ctx.getSystemService(NotificationManager::class.java)
+        val lctx = AppLocale.wrap(ctx)
+        val notifications = lctx.getSystemService(NotificationManager::class.java)
         val channelId = if (runNotification) "autopilot_run" else "autopilot_task"
-        if (notifications.getNotificationChannel(channelId) == null) {
-            val channel = NotificationChannel(channelId, if (runNotification) "任务执行" else "任务通知",
-                if (sound) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_LOW)
-            if (!sound) channel.setSound(null, null)
-            notifications.createNotificationChannel(channel)
-        }
+        val channel = NotificationChannel(
+            channelId,
+            lctx.getString(if (runNotification) R.string.core_notify_channel_run else R.string.core_notify_channel_task),
+            if (sound) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_LOW,
+        )
+        if (!sound) channel.setSound(null, null)
+        notifications.createNotificationChannel(channel)
         val contentIntent = PendingIntent.getActivity(
-            ctx, taskId?.toInt() ?: 0,
-            Intent(ctx, MainActivity::class.java)
+            lctx, taskId?.toInt() ?: 0,
+            Intent(lctx, MainActivity::class.java)
                 .putExtra(MainActivity.EXTRA_OPEN_HISTORY_TASK_ID, taskId ?: 0L)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        notifications.notify(System.currentTimeMillis().toInt(), Notification.Builder(ctx, channelId)
+        notifications.notify(System.currentTimeMillis().toInt(), Notification.Builder(lctx, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("AutoPilot").setContentText(message)
             .setContentIntent(contentIntent).setAutoCancel(true).build())

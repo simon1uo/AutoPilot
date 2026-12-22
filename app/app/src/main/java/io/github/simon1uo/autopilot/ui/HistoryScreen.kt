@@ -33,6 +33,7 @@ import io.github.simon1uo.autopilot.data.HistoryStats
 import io.github.simon1uo.autopilot.data.displayDetail
 import io.github.simon1uo.autopilot.data.displayMessage
 import io.github.simon1uo.autopilot.engine.Permissions
+import io.github.simon1uo.autopilot.engine.localizedActionLabel
 import io.github.simon1uo.autopilot.model.HistoryEntry
 import io.github.simon1uo.autopilot.model.StepStatus
 import io.github.simon1uo.autopilot.ui.theme.LocalAutoColors
@@ -346,7 +347,7 @@ private fun HistoryEntry.report(ctx: Context): String = buildString {
     environmentLines(ctx).forEach { appendLine(it) }
     if (steps.isEmpty()) stepLog.forEach { appendLine(it) }
     else steps.forEach {
-        appendLine(ctx.getString(R.string.hs_report_step, it.index + 1, it.summary, statusText(ctx, it.status), it.durationMs, it.attempts))
+        appendLine(ctx.getString(R.string.hs_report_step, it.index + 1, localizedActionLabel(ctx, it.type), statusText(ctx, it.status), it.durationMs, it.attempts))
         val displayDetail = it.displayDetail(ctx)
         if (displayDetail.isNotBlank()) appendLine(displayDetail)
     }

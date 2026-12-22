@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.view.WindowManager
 import io.github.simon1uo.autopilot.R
+import io.github.simon1uo.autopilot.data.AppLocale
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.historyTextOf
 import io.github.simon1uo.autopilot.model.HistoryText
@@ -29,6 +30,10 @@ internal data class ActionResult(
 class WakeTrampolineActivity : Activity() {
     private var token: String? = null
     private var dismissing = false
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

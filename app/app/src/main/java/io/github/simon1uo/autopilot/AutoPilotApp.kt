@@ -1,6 +1,8 @@
 package io.github.simon1uo.autopilot
 
 import android.app.Application
+import android.content.res.Configuration
+import io.github.simon1uo.autopilot.data.AppLocale
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.BackupManager
 import io.github.simon1uo.autopilot.data.SettingsStore
@@ -11,6 +13,7 @@ class AutoPilotApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        AppLocale.init(this)
         HolidayCalendar.ensureLoaded(this)
         // v0.8.1 本机自动备份：先做每日首次备份，再挂保存回调（顺序不可颠倒）。
         runCatching {
@@ -32,6 +35,11 @@ class AutoPilotApp : Application() {
             previousHandler?.uncaughtException(thread, throwable)
         }
     }
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLocale.onSystemConfigurationChanged()
+    }
+
     companion object {
         lateinit var instance: AutoPilotApp
             private set
