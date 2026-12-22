@@ -604,11 +604,14 @@ fun TaskEditScreen(
 
                 item {
                     Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        FieldLabel(stringResource(R.string.te_label_actions))
-                        Spacer(Modifier.weight(1f))
-                        Text(stringResource(R.string.te_actions_count, items.size), color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
-                    }
+                    // 英文计数文案较长，与标题并排会互相挤压/重叠，改为上下堆叠
+                    FieldLabel(stringResource(R.string.te_label_actions))
+                    Text(
+                        stringResource(R.string.te_actions_count, items.size),
+                        color = c.textTertiary,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
 
                 itemsIndexed(items, key = { _, it -> it.uid }) { _, item ->

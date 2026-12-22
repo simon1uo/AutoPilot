@@ -134,8 +134,11 @@ All responses are `application/json`.
 | DELETE | `/api/tasks/{id}` | Delete |
 | PUT | `/api/tasks/{id}` | Full replace (keeps id / order) |
 | PATCH | `/api/tasks/{id}` | Partial update (overlay provided fields only) |
+| GET | `/api/tasks/{id}` | Get a single task |
 | GET | `/api/history?limit=50` | Execution history (up to 200 entries) |
 | GET | `/api/logs?lines=200` | Recent diagnostic log |
+| GET/POST | `/api/hook/{token}/{id}` | Webhook trigger (path token check, skips the Bearer gate) |
+| GET | `/api/openapi.json` | Minimal OpenAPI 3.0 document |
 
 ```bash
 # List tasks

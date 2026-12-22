@@ -717,18 +717,29 @@ private fun ReliabilityItemRow(ctx: Context, item: ReliabilityAdvisor.CheckItem)
     ) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
+        // 说明文案占满整行宽度；操作按钮下移到内容末尾，避免长英文说明被右侧按钮挤成窄条
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(item.title, color = c.textPrimary, fontWeight = FontWeight.Medium)
-                if (item.status == ReliabilityAdvisor.Status.UNKNOWN) {
-                    Spacer(Modifier.width(6.dp))
-                    Pill(stringResource(R.string.st_rel_verify_manual), bg = c.cardHigh, fg = c.textTertiary)
-                }
+            Text(item.title, color = c.textPrimary, fontWeight = FontWeight.Medium)
+            if (item.status == ReliabilityAdvisor.Status.UNKNOWN) {
+                Pill(
+                    stringResource(R.string.st_rel_verify_manual),
+                    modifier = Modifier.padding(top = 4.dp),
+                    bg = c.cardHigh,
+                    fg = c.textTertiary,
+                )
             }
-            Text(item.desc, color = c.textTertiary, style = MaterialTheme.typography.labelSmall)
-        }
-        if (item.status != ReliabilityAdvisor.Status.OK) {
-            TextButton(onClick = { ReliabilityAdvisor.openSettings(ctx, item.key) }) { Text(stringResource(R.string.st_rel_go_settings), color = c.accent) }
+            Text(
+                item.desc,
+                color = c.textTertiary,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            if (item.status != ReliabilityAdvisor.Status.OK) {
+                TextButton(
+                    onClick = { ReliabilityAdvisor.openSettings(ctx, item.key) },
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+                ) { Text(stringResource(R.string.st_rel_go_settings), color = c.accent) }
+            }
         }
     }
     Hairline()

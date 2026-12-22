@@ -134,8 +134,11 @@ adb install -r app/build/outputs/apk/direct/debug/app-direct-debug.apk
 | DELETE | `/api/tasks/{id}` | 删除 |
 | PUT | `/api/tasks/{id}` | 全量替换任务（保留 id / order） |
 | PATCH | `/api/tasks/{id}` | 局部更新任务（仅覆盖给出的字段） |
+| GET | `/api/tasks/{id}` | 查询单个任务 |
 | GET | `/api/history?limit=50` | 执行历史（最多 200 条） |
 | GET | `/api/logs?lines=200` | 最近诊断日志 |
+| GET/POST | `/api/hook/{token}/{id}` | Webhook 触发（路径 token 校验，免 Bearer 闸门） |
+| GET | `/api/openapi.json` | 最小 OpenAPI 3.0 文档 |
 
 ```bash
 # 列出任务

@@ -27,3 +27,6 @@ captures/
 *.aab
 # gh cli cache (sandbox)
 .gh-cache/
+# Local scratch notes / ad-hoc scripts (never commit)
+.scratch/
+.scratch_*

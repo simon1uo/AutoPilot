@@ -71,7 +71,16 @@ fun Pill(
     Box(
         modifier.clip(RoundedCornerShape(50)).background(bg ?: c.cardHigh).padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, style = MaterialTheme.typography.labelSmall, color = fg ?: c.textSecondary) }
+    ) {
+        // 允许换行但禁止被压成一字一行：父布局已保证标签独占一行宽度
+        Text(
+            text,
+            style = MaterialTheme.typography.labelSmall,
+            color = fg ?: c.textSecondary,
+            maxLines = 2,
+            softWrap = true,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -5,6 +5,19 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-22
+
+### Fixed
+- 英文界面在真机上的三处排版缺陷（v1.0.1 遗留，仅英文/长文案触发）：
+  - 可靠性自检行内「Manual confirmation needed on some devices」标签被父布局压成一字一行；
+  - 设置页自检项的长英文说明被右侧「Go to settings」按钮挤成窄条；
+  - 任务编辑页「Action sequence」标题与「2 steps · Long-press the handle to reorder」计数重叠。
+- `Pill` 统一改为允许换行但最多两行，避免长标签竖排或截断。
+
+### Changed
+- README 中英双语的 HTTP API 表补齐 `GET /api/tasks/{id}`、`GET|POST /api/hook/{token}/{id}`、`GET /api/openapi.json`。
+- `.gitignore` 忽略本地 `.scratch/` 与 `.scratch_*` 草稿与临时脚本。
+
 ## [1.0.1] - 2026-12-14
 
 ### Changed
