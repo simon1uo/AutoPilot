@@ -2,6 +2,8 @@
 <resources>
     <!-- ConditionEvaluator 条件未满足失败原因 -->
     <string name="core_condition_unmet">条件未满足：%1$s</string>
+    <string name="core_unreadable_charging">无法读取充电状态</string>
+    <string name="core_unreadable_battery">无法读取电量</string>
 
     <!-- TaskRunnerService 前台通知 -->
     <string name="core_runner_waiting">等待执行任务</string>
@@ -40,4 +42,14 @@
     <string name="core_success">执行成功（%1$d 步）</string>
     <string name="core_summary_fail">%1$d 步失败，%2$d 步受系统限制</string>
     <string name="core_task_done">任务「%1$s」%2$s</string>
+    <string name="core_wake_locked">设备处于强锁屏状态，后台启动外部 App 可能受阻，请手动解锁</string>
+    <string name="core_wake_dismiss_cancelled">滑动锁屏解除已取消</string>
+    <string name="core_wake_dismiss_error">系统未能解除滑动锁屏</string>
+    <string name="core_wake_screen_not_interactive">屏幕尚未进入交互状态</string>
+    <string name="core_wake_launch_submitted">启动请求已提交给系统</string>
+    <string name="core_wake_launch_denied">系统拒绝启动目标 App：%1$s</string>
+    <string name="core_wake_launch_failed">目标 App 启动失败：%1$s</string>
+    <string name="core_wake_not_foreground_overlay">唤醒跳板未进入前台，系统可能限制了后台启动</string>
+    <string name="core_wake_not_foreground">唤醒跳板未进入前台，缺少悬浮窗权限或系统限制了后台启动</string>
+    <string name="core_wake_trampoline_denied">系统拒绝启动唤醒跳板：%1$s</string>
 </resources>

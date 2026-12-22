@@ -2,6 +2,8 @@
 <resources>
     <!-- ConditionEvaluator condition-not-met failure reason -->
     <string name="core_condition_unmet">Condition not met: %1$s</string>
+    <string name="core_unreadable_charging">cannot read charging state</string>
+    <string name="core_unreadable_battery">cannot read battery level</string>
 
     <!-- TaskRunnerService foreground notification -->
     <string name="core_runner_waiting">Waiting to run task</string>
@@ -40,4 +42,14 @@
     <string name="core_success">Success (%1$d steps)</string>
     <string name="core_summary_fail">%1$d steps failed, %2$d restricted by the system</string>
     <string name="core_task_done">Task \"%1$s\" %2$s</string>
+    <string name="core_wake_locked">Device is under a strong lock screen; launching an app from the background may be blocked. Please unlock manually.</string>
+    <string name="core_wake_dismiss_cancelled">Swipe-lock dismissal cancelled</string>
+    <string name="core_wake_dismiss_error">The system could not dismiss the swipe lock screen</string>
+    <string name="core_wake_screen_not_interactive">The screen is not interactive yet</string>
+    <string name="core_wake_launch_submitted">Launch request submitted to the system</string>
+    <string name="core_wake_launch_denied">The system denied launching the target app: %1$s</string>
+    <string name="core_wake_launch_failed">Failed to launch the target app: %1$s</string>
+    <string name="core_wake_not_foreground_overlay">Wake trampoline did not come to the foreground; the system may be limiting background launches</string>
+    <string name="core_wake_not_foreground">Wake trampoline did not come to the foreground; overlay permission is missing or the system is limiting background launches</string>
+    <string name="core_wake_trampoline_denied">The system denied starting the wake trampoline: %1$s</string>
 </resources>

@@ -32,20 +32,20 @@ object HistoryStats {
         return Stats(total, success, restricted, failed, avgDriftMs, successRate)
     }
 
-    fun toCsv(entries: List<HistoryEntry>): String = buildString {
+    fun toCsv(entries: List<HistoryEntry>, messageOf: (HistoryEntry) -> String = { it.message }): String = buildString {
         append(CSV_HEADER)
         entries.forEach { entry ->
             append('\n')
-            append(csvRow(entry))
+            append(csvRow(entry, messageOf))
         }
     }
 
-    private fun csvRow(entry: HistoryEntry): String = listOf(
+    private fun csvRow(entry: HistoryEntry, messageOf: (HistoryEntry) -> String): String = listOf(
         entry.timestamp.toString(),
         entry.taskName,
         entry.triggerSource,
         entry.success.toString(),
-        entry.message,
+        messageOf(entry),
         entry.durationMs.toString(),
         entry.driftMs?.toString() ?: "",
         entry.warningCount.toString(),

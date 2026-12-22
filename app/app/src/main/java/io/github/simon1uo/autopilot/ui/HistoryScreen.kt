@@ -30,6 +30,8 @@ import io.github.simon1uo.autopilot.BuildConfig
 import io.github.simon1uo.autopilot.R
 import io.github.simon1uo.autopilot.data.AppLogger
 import io.github.simon1uo.autopilot.data.HistoryStats
+import io.github.simon1uo.autopilot.data.displayDetail
+import io.github.simon1uo.autopilot.data.displayMessage
 import io.github.simon1uo.autopilot.engine.Permissions
 import io.github.simon1uo.autopilot.model.HistoryEntry
 import io.github.simon1uo.autopilot.model.StepStatus
@@ -62,7 +64,7 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
         if (uri != null) {
             scope.launch {
                 try {
-                    val csv = HistoryStats.toCsv(entries)
+                    val csv = HistoryStats.toCsv(entries) { it.displayMessage(ctx) }
                     withContext(Dispatchers.IO) {
                         ctx.contentResolver.openOutputStream(uri)?.use { out ->
                             out.write(csv.toByteArray(Charsets.UTF_8))
@@ -128,7 +130,7 @@ fun HistoryScreen(vm: TaskViewModel, initialFilterTaskId: Long?, filterRequest: 
         if (pane == 0) {
             val filtered = entries.filter { entry ->
                 val matchesTask = initialFilterTaskId == null || entry.taskId == initialFilterTaskId
-                val matchesQuery = entry.taskName.contains(query.trim(), true) || entry.message.contains(query.trim(), true)
+                val matchesQuery = entry.taskName.contains(query.trim(), true) || entry.displayMessage(ctx).contains(query.trim(), true)
                 val matchesResult = when (resultFilter) {
                     1 -> entry.success
                     2 -> !entry.success
@@ -268,7 +270,8 @@ private fun HistoryCard(entry: HistoryEntry, expanded: Boolean, toggle: () -> Un
             entry.driftMs?.let { Text(stringResource(R.string.hs_drift, if (it > 0) "+" else "", it), color = c.textSecondary,
                 style = MaterialTheme.typography.bodySmall) }
         }
-        if (entry.message.isNotBlank()) Text(entry.message, color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
+        val displayMsg = entry.displayMessage(ctx)
+        if (displayMsg.isNotBlank()) Text(displayMsg, color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = toggle) { Text(stringResource(if (expanded) R.string.hs_collapse_details else R.string.hs_expand_details)) }
         if (expanded) {
             Hairline()
@@ -285,7 +288,8 @@ private fun HistoryCard(entry: HistoryEntry, expanded: Boolean, toggle: () -> Un
                         Text(actionLabel(step.type), color = c.textPrimary, style = MaterialTheme.typography.bodyMedium)
                         Text(stringResource(R.string.hs_step_meta, stepStatusLabel(step.status), step.durationMs, (step.attempts - 1).coerceAtLeast(0)),
                             color = statusColor(step.status), style = MaterialTheme.typography.bodySmall)
-                        if (step.detail.isNotBlank()) Text(step.detail, color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
+                        val displayDetail = step.displayDetail(ctx)
+                        if (displayDetail.isNotBlank()) Text(displayDetail, color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -337,12 +341,14 @@ private fun HistoryEntry.report(ctx: Context): String = buildString {
     appendLine(ctx.getString(R.string.hs_report_meta, formatTimestamp(startedAt), sourceLabel(ctx), statusText(ctx, resultStatus()), durationMs))
     scheduledAt?.let { appendLine(ctx.getString(R.string.hs_report_scheduled, formatTimestamp(it))) }
     driftMs?.let { appendLine(ctx.getString(R.string.hs_report_drift, it)) }
-    if (message.isNotBlank()) appendLine(message)
+    val displayMsg = displayMessage(ctx)
+    if (displayMsg.isNotBlank()) appendLine(displayMsg)
     environmentLines(ctx).forEach { appendLine(it) }
     if (steps.isEmpty()) stepLog.forEach { appendLine(it) }
     else steps.forEach {
         appendLine(ctx.getString(R.string.hs_report_step, it.index + 1, it.summary, statusText(ctx, it.status), it.durationMs, it.attempts))
-        if (it.detail.isNotBlank()) appendLine(it.detail)
+        val displayDetail = it.displayDetail(ctx)
+        if (displayDetail.isNotBlank()) appendLine(displayDetail)
     }
 }
 

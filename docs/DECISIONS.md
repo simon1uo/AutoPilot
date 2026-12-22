@@ -155,4 +155,21 @@
 - 英文文案仍为直译风格，建议后续由母语者润色。
 - 应用内单独切换语言（不随系统）仍未包含。
 
+## v1.0.4 历史记录结构化 + 设置页 InfoRow（2026-12）
+| # | 项目 | 决定 |
+|---|------|------|
+| 73 | 结构化文案 | `HistoryText(key, args)`：key 为 strings 资源名（或特殊 key `condition_unmet`），args 为字符串参数；渲染时按当前语言解析 |
+| 74 | 新字段 | `HistoryEntry.messageText`、`StepLogEntry.detailText` 优先显示；旧数据 `message`/`detail` 保留兜底 |
+| 75 | 旧数据还原 | `LegacyHistoryText` 按已知中英文文案形状反解旧记录（成功/失败文案 + 常见 detail）；解不了回退原文 |
+| 76 | 条件未满足 | `ConditionResult.failedType/failedValue/failedUnreadable` + `condition_unmet` 特殊 key 按当前语言渲染 |
+| 77 | 其他 | WakeTrampoline 10 条硬编码中文补资源；CSV message 列按当前语言渲染 |
+| 78 | InfoRow 修复 | Row 两侧各 weight(1f) 并右对齐值，避免长英文值把标题挤到 0 宽、逐字换行撑出空白 |
+| 79 | 版本 | v1.0.4（versionCode 20） |
+
+### backlog
+- 仍有部分 detail（HTTP 请求的动态 snippet 等）未结构化（本身无固定文案）。
+- 英文文案仍为直译风格，建议后续由母语者润色。
+- 应用内单独切换语言（不随系统）仍未包含。
+
+
 

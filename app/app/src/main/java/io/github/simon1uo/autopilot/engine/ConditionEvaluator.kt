@@ -20,8 +20,14 @@ data class ConditionInputs(
     val screenOn: Boolean? = null,
 )
 
-/** 条件求值结果；未通过时给出中文失败原因。 */
-data class ConditionResult(val passed: Boolean, val failedReason: String? = null)
+/** 条件求值结果；未通过时给出中文失败原因，并附带结构化失败信息（供历史记录按当前语言重渲染）。 */
+data class ConditionResult(
+    val passed: Boolean,
+    val failedReason: String? = null,
+    val failedType: ConditionType? = null,
+    val failedValue: Int = 0,
+    val failedUnreadable: Boolean = false,
+)
 
 /**
  * 纯函数求值：只评估 enabled 的条件，遇到第一个不满足即返回失败。
@@ -36,21 +42,22 @@ fun evaluate(
     for (c in conditions) {
         if (!c.enabled) continue
         val ok: Boolean
-        val reason: String
+        var reason: String
+        var unreadable = false
         when (c.type) {
             ConditionType.CHARGING -> {
                 ok = inputs.charging == true
-                reason = if (inputs.charging == null) "无法读取充电状态" else labelOf(c.type)
+                if (inputs.charging == null) { unreadable = true; reason = "无法读取充电状态" } else reason = labelOf(c.type)
             }
             ConditionType.BATTERY_ABOVE -> {
                 val b = inputs.batteryPercent
                 ok = b != null && b >= c.value
-                reason = if (b == null) "无法读取电量" else "${labelOf(c.type)} ${c.value}"
+                if (b == null) { unreadable = true; reason = "无法读取电量" } else reason = "${labelOf(c.type)} ${c.value}"
             }
             ConditionType.BATTERY_BELOW -> {
                 val b = inputs.batteryPercent
                 ok = b != null && b <= c.value
-                reason = if (b == null) "无法读取电量" else "${labelOf(c.type)} ${c.value}"
+                if (b == null) { unreadable = true; reason = "无法读取电量" } else reason = "${labelOf(c.type)} ${c.value}"
             }
             ConditionType.WIFI_CONNECTED -> {
                 ok = inputs.wifiConnected == true
@@ -73,7 +80,13 @@ fun evaluate(
                 reason = labelOf(c.type)
             }
         }
-        if (!ok) return ConditionResult(passed = false, failedReason = String.format(unmetFormat, reason))
+        if (!ok) return ConditionResult(
+            passed = false,
+            failedReason = String.format(unmetFormat, reason),
+            failedType = c.type,
+            failedValue = c.value,
+            failedUnreadable = unreadable,
+        )
     }
     return ConditionResult(passed = true)
 }

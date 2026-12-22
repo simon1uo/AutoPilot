@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.simon1uo.autopilot.BuildConfig
@@ -563,8 +564,10 @@ fun ToggleRow(title: String, desc: String, checked: Boolean, onChange: (Boolean)
 fun InfoRow(title: String, value: String) {
     val c = LocalAutoColors.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        // 两侧都用 weight 平分宽度：英文值文本很长时不会把标题挤到 0 宽（标题会逐字换行撑出空白）
         Text(title, color = c.textPrimary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-        Text(value, color = c.textSecondary, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.width(12.dp))
+        Text(value, color = c.textSecondary, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
     Hairline()
 }

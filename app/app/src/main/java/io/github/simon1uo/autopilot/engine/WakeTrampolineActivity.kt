@@ -8,7 +8,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.view.WindowManager
+import io.github.simon1uo.autopilot.R
 import io.github.simon1uo.autopilot.data.AppLogger
+import io.github.simon1uo.autopilot.data.historyTextOf
+import io.github.simon1uo.autopilot.model.HistoryText
 import io.github.simon1uo.autopilot.model.StepStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +22,7 @@ import java.util.UUID
 internal data class ActionResult(
     val status: StepStatus = StepStatus.SUCCESS,
     val detail: String = "",
+    val detailText: HistoryText? = null,
     val retryable: Boolean = status == StepStatus.FAILED,
 )
 
@@ -65,13 +69,13 @@ class WakeTrampolineActivity : Activity() {
         val request = requests[id] ?: run { finish(); return }
         val keyguard = getSystemService(KeyguardManager::class.java)
         when {
-            keyguard.isDeviceLocked -> complete(id, lockedResult)
+            keyguard.isDeviceLocked -> complete(id, lockedResult(this))
             keyguard.isKeyguardLocked && !dismissing -> {
                 dismissing = true
                 keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
                     override fun onDismissSucceeded() = launchOrFinish(id, request)
-                    override fun onDismissCancelled() = complete(id, ActionResult(StepStatus.RESTRICTED, "滑动锁屏解除已取消"))
-                    override fun onDismissError() = complete(id, ActionResult(StepStatus.RESTRICTED, "系统未能解除滑动锁屏"))
+                    override fun onDismissCancelled() = complete(id, ActionResult(StepStatus.RESTRICTED, getString(R.string.core_wake_dismiss_cancelled), historyTextOf(this@WakeTrampolineActivity, R.string.core_wake_dismiss_cancelled)))
+                    override fun onDismissError() = complete(id, ActionResult(StepStatus.RESTRICTED, getString(R.string.core_wake_dismiss_error), historyTextOf(this@WakeTrampolineActivity, R.string.core_wake_dismiss_error)))
                 })
             }
             !keyguard.isKeyguardLocked -> launchOrFinish(id, request)
@@ -81,20 +85,20 @@ class WakeTrampolineActivity : Activity() {
     private fun launchOrFinish(id: String, request: Request) {
         if (isFinishing || token != id || requests[id] !== request || request.result.isCompleted) return
         if (getSystemService(KeyguardManager::class.java).isDeviceLocked) {
-            complete(id, lockedResult)
+            complete(id, lockedResult(this))
             return
         }
         val target = request.target
         val result = if (target == null) {
-            if (getSystemService(PowerManager::class.java).isInteractive) ActionResult(detail = "屏幕已点亮")
-            else ActionResult(StepStatus.FAILED, "屏幕尚未进入交互状态")
+            if (getSystemService(PowerManager::class.java).isInteractive) ActionResult(detail = getString(R.string.core_screen_already_on), detailText = historyTextOf(this, R.string.core_screen_already_on))
+            else ActionResult(StepStatus.FAILED, getString(R.string.core_wake_screen_not_interactive), historyTextOf(this, R.string.core_wake_screen_not_interactive))
         } else try {
             startActivity(target)
-            ActionResult(detail = "启动请求已提交给系统")
+            ActionResult(detail = getString(R.string.core_wake_launch_submitted), detailText = historyTextOf(this, R.string.core_wake_launch_submitted))
         } catch (e: SecurityException) {
-            ActionResult(StepStatus.RESTRICTED, "系统拒绝启动目标 App：${e.message}")
+            ActionResult(StepStatus.RESTRICTED, getString(R.string.core_wake_launch_denied, e.message), historyTextOf(this, R.string.core_wake_launch_denied, e.message))
         } catch (e: RuntimeException) {
-            ActionResult(StepStatus.FAILED, "目标 App 启动失败：${e.message}")
+            ActionResult(StepStatus.FAILED, getString(R.string.core_wake_launch_failed, e.message), historyTextOf(this, R.string.core_wake_launch_failed, e.message))
         }
         complete(id, result)
     }
@@ -116,8 +120,11 @@ class WakeTrampolineActivity : Activity() {
         private const val TAG = "WakeTrampoline"
         private const val EXTRA_TOKEN = "token"
         private val requests = mutableMapOf<String, Request>()
-        internal val lockedResult = ActionResult(StepStatus.RESTRICTED,
-            "设备处于强锁屏状态，后台启动外部 App 可能受阻，请手动解锁")
+        internal fun lockedResult(ctx: Context) = ActionResult(
+            StepStatus.RESTRICTED,
+            ctx.getString(R.string.core_wake_locked),
+            historyTextOf(ctx, R.string.core_wake_locked),
+        )
 
         internal suspend fun run(ctx: Context, holdSeconds: Int, target: Intent? = null): ActionResult =
             withContext(Dispatchers.Main.immediate) {
@@ -129,13 +136,18 @@ class WakeTrampolineActivity : Activity() {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         .putExtra(EXTRA_TOKEN, id))
                     withTimeoutOrNull(holdSeconds.coerceIn(1, 60) * 1000L) { request.result.await() }
-                        ?: ActionResult(StepStatus.RESTRICTED,
+                        ?: ActionResult(
+                            StepStatus.RESTRICTED,
                             if (Permissions.isGranted(ctx, Permissions.Perm.OVERLAY))
-                                "唤醒跳板未进入前台，系统可能限制了后台启动"
-                            else "唤醒跳板未进入前台，缺少悬浮窗权限或系统限制了后台启动",
-                            retryable = true)
+                                ctx.getString(R.string.core_wake_not_foreground_overlay)
+                            else ctx.getString(R.string.core_wake_not_foreground),
+                            detailText = if (Permissions.isGranted(ctx, Permissions.Perm.OVERLAY))
+                                historyTextOf(ctx, R.string.core_wake_not_foreground_overlay)
+                            else historyTextOf(ctx, R.string.core_wake_not_foreground),
+                            retryable = true,
+                        )
                 } catch (e: SecurityException) {
-                    ActionResult(StepStatus.RESTRICTED, "系统拒绝启动唤醒跳板：${e.message}")
+                    ActionResult(StepStatus.RESTRICTED, ctx.getString(R.string.core_wake_trampoline_denied, e.message), historyTextOf(ctx, R.string.core_wake_trampoline_denied, e.message))
                 } finally {
                     requests.remove(id)
                     request.activity?.takeIf { it.token == id && !it.isFinishing }?.finish()

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.drawable.toBitmap
 import io.github.simon1uo.autopilot.R
+import io.github.simon1uo.autopilot.data.displayDetail
 import io.github.simon1uo.autopilot.engine.CoreActions
 import io.github.simon1uo.autopilot.engine.evaluate
 import io.github.simon1uo.autopilot.engine.Scheduler
@@ -783,9 +784,10 @@ fun TaskEditScreen(
                         Text(stringResource(R.string.te_trial_no_actions), color = c.textSecondary)
                     }
                     logs.forEachIndexed { i, step ->
+                        val stepDetail = step.displayDetail(ctx)
                         Text(
                             stringResource(R.string.te_trial_step_line, i + 1, step.label, stepStatusLabel(step.status)) +
-                                if (step.detail.isNotBlank()) " ${step.detail}" else "",
+                                if (stepDetail.isNotBlank()) " $stepDetail" else "",
                             color = statusColor(step.status),
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -1074,7 +1076,8 @@ fun ActionConfigDialog(action: Action, wakeHoldSeconds: Int, onSave: (Action) ->
                 result?.let { step ->
                     Text("${stepStatusLabel(step.status)} · ${step.durationMs} ms", color = statusColor(step.status),
                         style = MaterialTheme.typography.labelLarge)
-                    if (step.detail.isNotBlank()) Text(step.detail, color = c.textSecondary)
+                    val stepDetail = step.displayDetail(ctx)
+                    if (stepDetail.isNotBlank()) Text(stepDetail, color = c.textSecondary)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.te_cancel), color = c.textSecondary) }

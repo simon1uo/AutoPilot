@@ -4,6 +4,7 @@ import io.github.simon1uo.autopilot.engine.ConditionInputs
 import io.github.simon1uo.autopilot.engine.evaluate
 import io.github.simon1uo.autopilot.model.Condition
 import io.github.simon1uo.autopilot.model.ConditionType
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -115,5 +116,22 @@ class ConditionEvaluatorTest {
         val fail = evaluate(ConditionInputs(batteryPercent = 50), listOf(cond(ConditionType.BATTERY_BELOW, 20)))
         assertFalse(fail.passed)
         assertTrue(fail.failedReason!!.contains("条件未满足"))
+    }
+
+    // ---- structured failure info (for localized history) ----
+    @Test
+    fun failureCarriesStructuredConditionInfo() {
+        val fail = evaluate(ConditionInputs(batteryPercent = 50), listOf(cond(ConditionType.BATTERY_BELOW, 20)))
+        assertEquals(ConditionType.BATTERY_BELOW, fail.failedType)
+        assertEquals(20, fail.failedValue)
+        assertFalse(fail.failedUnreadable)
+    }
+
+    @Test
+    fun unreadableStateIsMarkedStructured() {
+        val fail = evaluate(ConditionInputs(charging = null), listOf(cond(ConditionType.CHARGING)))
+        assertFalse(fail.passed)
+        assertEquals(ConditionType.CHARGING, fail.failedType)
+        assertTrue(fail.failedUnreadable)
     }
 }

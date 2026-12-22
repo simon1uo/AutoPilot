@@ -5,6 +5,17 @@
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-22
+
+### Added
+- 历史记录结构化：`HistoryEntry.messageText` / `StepLogEntry.detailText`（`HistoryText` = 字符串资源名 + 参数），显示时按当前语言渲染，切换语言后历史记录跟着变；旧数据（已渲染文本）按已知形状尽力还原（`LegacyHistoryText`），还原不了时回退显示原文。
+- 条件未满足的历史失败原因带结构化信息（`ConditionResult.failedType/failedValue/failedUnreadable`），`condition_unmet` 文案按当前语言重新渲染。
+- 补齐 WakeTrampoline 的 10 条硬编码中文提示到 strings 资源（中英）。
+
+### Fixed
+- 设置页 `InfoRow` 在英文下被长值文本挤成 0 宽 → 标题逐字换行撑出约 560px 空白（真机当前页面可见）：左右各占一半并右对齐值文本。
+- CSV 导出的 message 列改用当前语言渲染（`HistoryStats.toCsv(entries, messageOf)`）。
+
 ## [1.0.3] - 2026-12-22
 
 ### Fixed
